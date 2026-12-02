@@ -9,7 +9,7 @@
   body { margin: 0; min-height: 100vh; color: #f3e9ff; text-align: center;
     font-family: "Malgun Gothic","Apple SD Gothic Neo",sans-serif;
     background: radial-gradient(ellipse at top, #3a1d63, #130a26 70%); background-attachment: fixed; }
-  main { max-width: 860px; margin: 0 auto; padding: 24px 14px 80px; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 14px 80px; }
   h1 { margin: 6px 0 4px; font-size: 32px; letter-spacing: .05em; }
   .sub { margin: 0 0 22px; opacity: .75; }
   .hidden { display: none !important; }
@@ -19,11 +19,13 @@
   .btn { padding: 10px 20px; font-size: 16px; font-weight: 700; color: #20103a; background: #e8c56a;
     border: 0; border-radius: 999px; cursor: pointer; }
   .fan { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 18px 0; }
-  .back, .face { width: 70px; height: 108px; border-radius: 8px; }
+  .back { width: 44px; height: 68px; border-radius: 6px; }
+  .fan.shuffling { animation: shake .7s; }
+  @keyframes shake { 0%,100%{transform:none} 20%{transform:translateX(-12px) rotate(-1deg)} 40%{transform:translateX(12px) rotate(1deg)} 60%{transform:translateX(-8px)} 80%{transform:translateX(8px)} }
   .back { cursor: pointer; border: 2px solid #e8c56a; transition: transform .15s;
     background: repeating-linear-gradient(45deg,#4b2a85 0 6px,#35195f 6px 12px); position: relative; }
-  .back::after { content: "✦"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; color: #e8c56a; }
-  .back:hover { transform: translateY(-8px); }
+  .back::after { content: "✦"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; color: #e8c56a; }
+  .back:hover { transform: translateY(-6px); }
   .back.gone { visibility: hidden; }
   .spread { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 18px 0; }
   .slot { width: 150px; }
@@ -42,6 +44,7 @@
   .card.rev .em { transform: rotate(180deg); }
   .read { max-width: 640px; margin: 10px auto; padding: 14px 16px; text-align: left; line-height: 1.6;
     background: rgba(255,255,255,.08); border: 1px solid #ffffff30; border-radius: 12px; }
+  .read p { margin: 4px 0; }
   .read h3 { margin: 0 0 4px; color: #e8c56a; font-size: 17px; }
   .read .kw { font-size: 13px; opacity: .7; margin-bottom: 4px; }
   .total { font-size: 22px; margin: 18px 0 6px; }
@@ -62,10 +65,14 @@
   <section id="pick">
     <button class="big" data-t="love">💘 연애운</button>
     <button class="big" data-t="success">🏆 성공운</button>
+    <button class="big" data-t="money">💰 금전운</button>
+    <button class="big" data-t="daily">🌅 오늘의 한 장</button>
+    <p class="hint">정통 타로 78장(메이저 22 + 마이너 56)으로 점을 칩니다</p>
   </section>
 
   <section id="draw" class="hidden">
     <p class="hint" id="drawHint"></p>
+    <p><button class="btn" id="reshuffle">🔀 다시 섞기</button> <button class="btn" id="backPick">← 운세 선택</button></p>
     <div class="fan" id="fan"></div>
     <div class="spread" id="chosen"></div>
   </section>
@@ -79,8 +86,10 @@
 </main>
 
 <script>
-// [이름, 한글, 이모지, 정방향 키워드, 역방향 키워드, 연애(정/역), 성공(정/역)]
-const CARDS = [
+
+// ───────── 카드 데이터 ─────────
+// 메이저 아르카나 22장: [영문, 한글, 이모지, 정방향 키워드, 역방향 키워드, 연애 정/역, 성공 정/역]
+const MAJOR = [
  ['The Fool','바보','🃏','새로운 시작·순수','무모함·망설임',
   '설렘 가득한 새 인연이 시작됩니다. 계산하지 말고 마음 가는 대로 한 걸음 내디뎌 보세요.','충동적인 감정은 상처로 돌아올 수 있어요. 한 박자 쉬고 상대를 천천히 알아가세요.',
   '새로운 도전의 적기입니다. 두려움 없이 첫발을 떼면 길이 열립니다.','준비 없는 도전은 위험해요. 계획과 현실 점검이 먼저입니다.'],
@@ -148,57 +157,174 @@ const CARDS = [
   '완벽한 사랑의 완성. 결혼·장기적 관계 등 행복한 결실을 맺습니다.','거의 다 왔지만 한 끗이 부족해요. 조금만 더 마음을 맞춰보세요.',
   '목표 달성과 완벽한 마무리! 해외·확장 등 큰 무대로 나아갑니다.','마무리가 아쉽습니다. 끝까지 책임지고 완성하세요.'],
 ];
+const MAJOR_MONEY = [["새로운 수입원이나 투자에 눈을 돌릴 때지만 소액으로 시작하세요.", "충동구매와 무계획 지출을 조심하세요. 한 번 더 생각하고 결제하세요."], ["재능을 돈으로 바꿀 수 있는 시기. 부수입과 협상에 유리합니다.", "달콤한 말에 속아 손해 볼 수 있어요. 사기와 과장 광고를 조심하세요."], ["아직 드러나지 않은 정보가 있어요. 공부하며 때를 기다리면 이득입니다.", "숨은 비용이나 불투명한 거래를 조심하세요."], ["수입이 늘고 재물이 풍성해집니다. 저축이 쑥쑥 자라는 시기예요.", "과소비와 안일함으로 새는 돈이 없는지 점검하세요."], ["체계적인 재무 관리가 빛을 발합니다. 안정적인 자산을 쌓으세요.", "지나친 통제나 고집스러운 투자는 손실을 부릅니다."], ["정석적인 재테크(예적금, 검증된 상품)가 유리합니다.", "남들 따라 하는 투자나 유행 상품은 피하세요."], ["좋은 동업·공동 투자 파트너를 만납니다. 가치에 맞는 소비를 하세요.", "돈 문제로 의견이 갈립니다. 동업은 신중히 결정하세요."], ["적극적으로 움직이면 수입이 오릅니다. 목표를 정하고 달리세요.", "무리한 투자로 폭주하지 마세요. 방향부터 점검하세요."], ["끈기 있는 절약이 큰 힘이 됩니다. 재정 위기도 이겨냅니다.", "불안해서 충동적으로 쓰거나, 자신감이 없어 기회를 놓치지 마세요."], ["지출을 돌아보고 내실을 다질 때. 혼자 차분히 계획을 세우기 좋아요.", "너무 움츠려 기회를 놓칩니다. 전문가의 조언을 구하세요."], ["뜻밖의 행운과 수입 상승. 흐름이 좋을 때 기회를 잡으세요.", "수입이나 시장이 출렁입니다. 큰 베팅은 피하세요."], ["합당한 보수와 정산을 받습니다. 계약서가 유리하게 작용해요.", "세금과 계약상 불이익에 주의하세요. 서류를 꼼꼼히 보세요."], ["당장은 묶여 있어도 보류한 투자가 나중에 이득이 됩니다.", "손해를 감수하는 희생적 지출을 줄이세요."], ["낡은 지출 구조를 정리하면 새 수입이 열립니다.", "정리해야 할 것을 붙잡고 있어요. 손절도 용기입니다."], ["수입과 지출의 균형이 잡힙니다. 꾸준한 분산 투자가 좋아요.", "지출 균형이 깨졌어요. 예산을 다시 짜세요."], ["물욕과 소비 욕구가 강해요. 빚과 도박성 투자를 경계하세요.", "빚과 나쁜 소비 습관에서 벗어날 기회가 옵니다."], ["갑작스러운 지출이나 손실에 대비하세요. 비상금이 필요합니다.", "큰 손실 위기를 간신히 피합니다. 지금 점검해 두세요."], ["희망적인 재물운. 장기 투자와 저축이 서서히 결실을 맺어요.", "기대에 못 미쳐도 낙담하지 마세요. 꾸준히 모으면 됩니다."], ["불확실한 정보에 휘둘리기 쉬워요. 큰 결정은 미루세요.", "가려진 사실이 드러나 손실을 막아줍니다."], ["금전운 최상! 수입, 성과급, 투자 모두 밝습니다.", "작은 손실이 있어도 전체 흐름은 좋아요. 과신만 금물입니다."], ["재정을 재평가하면 새 기회가 열립니다. 중요한 결단의 시기예요.", "과거의 실수를 후회만 하지 말고 정리하세요. 결단을 미루면 손해입니다."], ["재정 목표 달성! 자산이 완성되고 확장됩니다.", "마무리가 부족해요. 끝까지 챙기면 큰 결실이 됩니다."]];
+const MAJOR_GOOD = [0,1,3,4,5,6,7,8,10,11,14,17,19,20,21];
+
+// 마이너 아르카나: 완드·컵·소드·펜타클 × (에이스~10, 페이지·나이트·퀸·킹) = 56장
+const SUITS = [
+  { en:'Wands',     ko:'완드',   em:'🔥', kw:'열정', ctx:{
+    love:'열정과 적극적인 행동이 사랑의 열쇠입니다.',
+    success:'의욕과 추진력이 성공을 좌우하는 영역입니다.',
+    money:'사업이나 부업 같은 활동적인 수입이 중심이에요.' } },
+  { en:'Cups',      ko:'컵',     em:'🏆', kw:'감정', ctx:{
+    love:'감정과 교감이 사랑의 핵심 영역입니다.',
+    success:'인간관계와 감성, 창의력이 성과에 영향을 줍니다.',
+    money:'감정적 소비와 나눔, 만족감이 돈과 얽혀 있어요.' } },
+  { en:'Swords',    ko:'소드',   em:'⚔️', kw:'이성', ctx:{
+    love:'말과 생각, 소통이 연애의 쟁점이에요.',
+    success:'판단력과 전략, 커뮤니케이션이 관건입니다.',
+    money:'계약과 정보, 냉정한 판단이 돈의 열쇠입니다.' } },
+  { en:'Pentacles', ko:'펜타클', em:'🪙', kw:'현실', ctx:{
+    love:'현실적인 안정과 신뢰가 관계의 바탕이 됩니다.',
+    success:'실질적인 노력과 기술, 꾸준함이 성과로 이어집니다.',
+    money:'자산과 저축, 실물 재산이 직접 걸린 영역입니다.' } },
+];
+const NUMS = [
+  null,
+  { en:'Ace', ko:'에이스', kw:['시작·씨앗','지연·헛수고'],
+    love:['새로운 감정의 씨앗이 움트고 있어요.','시작이 늦어지거나 마음의 문이 닫혀 있어요.'],
+    success:['새 프로젝트와 기회가 열립니다.','준비 부족이나 기회 상실로 출발이 늦어져요.'],
+    money:['새 수입원이나 투자 기회가 생깁니다.','기회가 와도 잡지 못하거나 초기 비용이 샙니다.'] },
+  { en:'Two', ko:'2', kw:['균형·선택','우유부단'],
+    love:['서로 마음이 맞아가며 균형을 찾습니다. 결정을 함께 내려보세요.','마음이 둘로 갈라져 선택을 미루고 있어요.'],
+    success:['두 갈래 길에서 현명한 선택을 하게 됩니다.','결정을 미루다 흐름이 끊깁니다.'],
+    money:['수입과 지출의 균형을 잡을 수 있어요.','자금 흐름이 불안정해요. 우선순위를 다시 정하세요.'] },
+  { en:'Three', ko:'3', kw:['성장·협력','어긋난 협력'],
+    love:['관계가 자라고 주변의 축복을 받습니다.','소통이 어긋나고 제삼자의 영향이 생겨요.'],
+    success:['팀워크로 성과가 커지고 영역이 확장됩니다.','협업이 삐걱여 성장이 더딥니다.'],
+    money:['투자와 노력이 첫 결실을 맺기 시작합니다.','기대한 성과가 늦어지고 계획이 틀어집니다.'] },
+  { en:'Four', ko:'4', kw:['안정·휴식','정체·권태'],
+    love:['편안하고 안정적인 관계. 잠시 숨 고르며 다져가세요.','익숙함에 권태가 오거나 마음을 닫고 있어요.'],
+    success:['기반을 다지며 쉬어가는 시기. 안정이 확보됩니다.','안주하거나 변화를 거부해 정체됩니다.'],
+    money:['저축과 안정된 재정을 지킬 수 있어요.','지나친 인색함이나 묶여 있는 자산을 돌아보세요.'] },
+  { en:'Five', ko:'5', kw:['갈등·시련','회복의 시작'],
+    love:['의견 충돌과 질투로 마찰이 있어요. 자존심을 내려놓으세요.','갈등이 풀리고 화해의 실마리가 보입니다.'],
+    success:['경쟁과 난관이 있지만 위기가 단련이 됩니다.','긴 경쟁이 끝나가고 타협점이 보여요.'],
+    money:['손실이나 부족함을 느끼는 시기. 지출을 점검하세요.','어려움이 회복되고 도움의 손길이 옵니다.'] },
+  { en:'Six', ko:'6', kw:['조화·회복','과거에 매임'],
+    love:['따뜻한 교류와 화해, 다정한 추억의 시기예요.','과거에 매여 앞으로 나아가지 못하고 있어요.'],
+    success:['도움을 주고받으며 순조롭게 진행됩니다.','일방적인 주고받음이나 과거 방식에 얽매입니다.'],
+    money:['나눔과 보상이 균형을 이루고 수입이 안정됩니다.','빚이나 불균형한 주고받음을 정리하세요.'] },
+  { en:'Seven', ko:'7', kw:['도전·점검','흔들림·환상'],
+    love:['선택지가 많아 고민돼요. 진짜 마음이 무엇인지 점검하세요.','환상이나 방어적인 태도를 거두고 현실을 보세요.'],
+    success:['자리를 지키기 위한 도전이 이어지지만 버티면 이깁니다.','지쳐서 흔들리고 있어요. 전략을 다시 짜세요.'],
+    money:['투자의 성과를 점검하며 인내가 필요한 시기예요.','조급한 결정이나 눈앞의 이익에 흔들리지 마세요.'] },
+  { en:'Eight', ko:'8', kw:['움직임·숙련','조급·엇박자'],
+    love:['관계가 빠르게 진전되거나 꾸준한 노력이 쌓입니다.','서두르거나 엇박자가 나요. 속도를 맞추세요.'],
+    success:['실력을 갈고닦아 빠르게 성과를 냅니다.','조급함이나 반복되는 실수로 속도가 안 나요.'],
+    money:['기술과 노력으로 수입이 꾸준히 늘어납니다.','효율 없는 노동이나 서두른 결정이 손해를 냅니다.'] },
+  { en:'Nine', ko:'9', kw:['인내·거의 완성','불안·소진'],
+    love:['거의 다 왔어요. 조금만 더 인내하면 마음이 채워집니다.','지침과 불안이 커요. 혼자 끌어안지 마세요.'],
+    success:['끝이 보입니다. 마지막까지 집중하면 결실을 맺어요.','과로와 걱정이 쌓였어요. 도움을 요청하세요.'],
+    money:['모아온 것이 자리를 잡고 여유가 보이기 시작해요.','재정 불안과 걱정이 커요. 계획을 점검하세요.'] },
+  { en:'Ten', ko:'10', kw:['완결·정점','과부하·마무리 부족'],
+    love:['한 사이클이 완성되며 깊은 유대로 이어집니다.','짐이 무거워지거나 관계의 끝을 정리해야 해요.'],
+    success:['한 단계가 마무리되며 큰 성취를 거둡니다.','과도한 책임으로 지쳐요. 일부를 내려놓으세요.'],
+    money:['재물이 쌓여 하나의 목표를 이룹니다.','과중한 부담이나 정리하지 못한 지출이 쌓여요.'] },
+];
+const COURTS = [
+  { en:'Page',   ko:'페이지', em:'🧒', kw:['소식·호기심','미숙·지연'],
+    love:['설레는 소식이나 순수한 호감이 찾아옵니다.','미숙하거나 가벼운 마음, 소식이 늦어져요.'],
+    success:['배움과 새 제안의 기회가 옵니다. 호기심을 키우세요.','집중력이 흐트러지고 미숙함이 드러나요.'],
+    money:['작은 수입 기회나 재정 공부를 시작해 보세요.','계획 없는 소소한 낭비를 조심하세요.'] },
+  { en:'Knight', ko:'나이트', em:'🏇', kw:['추진·행동','성급·변덕'],
+    love:['적극적으로 다가오는 사람이 있어요. 빠른 진전이 기대됩니다.','성급하거나 변덕스러워 상처를 줄 수 있어요.'],
+    success:['목표를 향해 돌진하면 성과가 납니다.','무모한 추진이나 중도 포기를 조심하세요.'],
+    money:['적극적인 활동과 투자로 수익을 노려볼 만합니다.','충동적인 투자와 빠른 손실을 경계하세요.'] },
+  { en:'Queen',  ko:'퀸',     em:'👸', kw:['성숙·돌봄','감정 기복'],
+    love:['따뜻하고 성숙한 사랑. 배려가 관계를 키웁니다.','감정 기복이나 질투, 지나친 간섭을 줄이세요.'],
+    success:['공감과 내공으로 사람들을 이끕니다.','감정에 휘둘려 판단이 흐려질 수 있어요.'],
+    money:['살림을 알뜰히 챙기며 안정적으로 불려갑니다.','감정적 소비나 지나친 인색함을 점검하세요.'] },
+  { en:'King',   ko:'킹',     em:'🤴', kw:['통솔·완성','독선·냉정'],
+    love:['믿음직하고 책임감 있는 파트너십이에요.','지배적이거나 냉정한 태도가 거리감을 만듭니다.'],
+    success:['리더십과 경험으로 목표를 완성합니다.','독선과 권위 의식이 신뢰를 잃게 해요.'],
+    money:['경험 있는 판단으로 큰 자산을 관리합니다.','욕심과 독단적인 투자를 조심하세요.'] },
+];
+const TOPIC_KEYS = ['love','success','money'];
+
+// 통합 덱 78장: { en, ko, em, num, kw:[정,역], text:{love:[정,역],...}, base }
+const DECK = [];
+MAJOR.forEach((c, i) => DECK.push({
+  en: c[0], ko: c[1], em: c[2], num: i, kw: [c[3], c[4]],
+  text: { love: [c[5], c[6]], success: [c[7], c[8]], money: MAJOR_MONEY[i] },
+  base: MAJOR_GOOD.includes(i) ? 80 : 55,
+}));
+const NUM_BASE = [0,75,65,75,60,40,75,55,70,65,60];
+const SWORD_BAD = [3,5,9,10];
+SUITS.forEach((su, si) => {
+  for (let n = 1; n <= 14; n++) {
+    const court = n > 10, d = court ? COURTS[n - 11] : NUMS[n];
+    const text = {};
+    TOPIC_KEYS.forEach(t => text[t] = [su.ctx[t] + ' ' + d[t][0], su.ctx[t] + ' ' + d[t][1]]);
+    DECK.push({
+      en: court ? `${d.en} of ${su.en}` : `${d.en} of ${su.en}`,
+      ko: `${su.ko} ${d.ko}`, em: court ? d.em : su.em,
+      num: court ? su.em : n, sub: court ? su.em : '', kw: [`${su.kw} · ${d.kw[0]}`, `${su.kw} · ${d.kw[1]}`], text,
+      base: court ? 70 : (si === 2 && SWORD_BAD.includes(n) ? 35 : NUM_BASE[n]),
+    });
+  }
+});
+
 const TYPES = {
-  love:    { name: '💘 연애운', pos: ['과거의 인연', '현재의 사랑', '다가올 사랑'], idx: 5 },
-  success: { name: '🏆 성공운', pos: ['지나온 노력', '현재의 상황', '다가올 결과'], idx: 7 },
+  love:    { name: '💘 연애운', cnt: 3, pos: ['과거의 인연', '현재의 사랑', '다가올 사랑'] },
+  success: { name: '🏆 성공운', cnt: 3, pos: ['지나온 노력', '현재의 상황', '다가올 결과'] },
+  money:   { name: '💰 금전운', cnt: 3, pos: ['과거의 흐름', '현재의 재정', '앞으로의 재물'] },
+  daily:   { name: '🌅 오늘의 한 장', cnt: 1, pos: ['오늘의 카드'] },
 };
+const LABEL = { love: '💘 연애', success: '🏆 성공', money: '💰 금전' };
+
 const $ = id => document.getElementById(id);
 let type, deck, picked;
 
 function show(id) { ['pick','draw','result'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 
-function start(t) {
-  type = t; picked = [];
-  deck = CARDS.map((c, i) => ({ i, rev: Math.random() < .35 }));
+function shuffle() {
+  deck = DECK.map((_, i) => ({ i, rev: Math.random() < .4 }));
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  picked = [];
   $('chosen').innerHTML = '';
   $('fan').innerHTML = deck.map((_, k) => `<div class="back" data-k="${k}"></div>`).join('');
-  hint(); show('draw');
+  $('fan').classList.add('shuffling');
+  setTimeout(() => $('fan').classList.remove('shuffling'), 700);
+  hint();
 }
-function hint() { $('drawHint').textContent = `${TYPES[type].name} — 카드를 ${3 - picked.length}장 더 골라주세요 (${picked.length}/3)`; }
+function start(t) { type = t; shuffle(); show('draw'); }
+function hint() {
+  const left = TYPES[type].cnt - picked.length;
+  $('drawHint').textContent = `${TYPES[type].name} — 마음속으로 질문을 떠올리며 카드를 ${left}장 더 골라주세요 (${picked.length}/${TYPES[type].cnt})`;
+}
 
 $('fan').addEventListener('click', e => {
   const el = e.target.closest('.back');
-  if (!el || el.classList.contains('gone') || picked.length >= 3) return;
+  const T = TYPES[type];
+  if (!el || el.classList.contains('gone') || picked.length >= T.cnt) return;
   el.classList.add('gone');
   const d = deck[+el.dataset.k]; picked.push(d);
-  const c = CARDS[d.i], n = picked.length - 1;
+  const c = DECK[d.i], n = picked.length - 1;
   const slot = document.createElement('div'); slot.className = 'slot';
-  slot.innerHTML = `<div class="pos">${TYPES[type].pos[n]}</div>
+  slot.innerHTML = `<div class="pos">${T.pos[n]}</div>
     <div class="card${d.rev ? ' rev' : ''}"><div class="in"><div class="b">✦</div>
-    <div class="f"><div class="num">${d.i}</div><div class="em">${c[2]}</div>
-    <div><div class="nm">${c[0]}</div><div class="ko">${c[1]}${d.rev ? ' (역방향)' : ''}</div></div></div></div></div>`;
+    <div class="f"><div class="num">${c.num}${c.sub ? ' ' + c.sub : ''}</div><div class="em">${c.em}</div>
+    <div><div class="nm">${c.en}</div><div class="ko">${c.ko}${d.rev ? ' (역방향)' : ''}</div></div></div></div></div>`;
   $('chosen').appendChild(slot);
   setTimeout(() => slot.querySelector('.card').classList.add('flip'), 100);
   hint();
-  if (picked.length === 3) setTimeout(result, 1400);
+  if (picked.length === T.cnt) setTimeout(result, 1400);
 });
 
 function result() {
   const T = TYPES[type];
-  let html = '';
-  // 정방향 +, 역방향 − 로 가중하되 카드마다 기본 길흉을 둔다
-  const good = [0,1,3,4,5,6,7,8,10,11,14,17,19,20,21];
-  let sum = 0;
+  let html = '', sum = 0;
   picked.forEach((d, n) => {
-    const c = CARDS[d.i];
-    const text = c[T.idx + (d.rev ? 1 : 0)];
-    const base = good.includes(d.i) ? 80 : 55;
-    sum += d.rev ? base - 25 : base;
-    html += `<div class="read"><h3>${T.pos[n]} · ${c[2]} ${c[1]}${d.rev ? ' (역방향)' : ''}</h3>
-      <div class="kw">${d.rev ? c[4] : c[3]}</div>${text}</div>`;
+    const c = DECK[d.i], r = d.rev ? 1 : 0;
+    sum += d.rev ? c.base - 25 : c.base;
+    const body = type === 'daily'
+      ? TOPIC_KEYS.map(k => `<p><b>${LABEL[k]}</b> ${c.text[k][r]}</p>`).join('')
+      : c.text[type][r];
+    html += `<div class="read"><h3>${T.pos[n]} · ${c.em} ${c.ko}${d.rev ? ' (역방향)' : ''}</h3>
+      <div class="kw">${c.en} · ${c.kw[r]}</div>${body}</div>`;
   });
-  const pct = Math.max(10, Math.min(99, Math.round(sum / 3 + (Math.random() * 10 - 5))));
+  const pct = Math.max(10, Math.min(99, Math.round(sum / picked.length + (Math.random() * 10 - 5))));
   const msg = pct >= 80 ? '최고의 흐름이에요! 자신 있게 나아가세요 ✨'
     : pct >= 60 ? '좋은 기운이 감돌아요. 조금만 더 용기를 내보세요 🌸'
     : pct >= 40 ? '평범하지만 노력하면 충분히 좋아질 수 있어요 🍀'
@@ -211,6 +337,8 @@ function result() {
 
 document.querySelectorAll('#pick button').forEach(b => b.onclick = () => start(b.dataset.t));
 $('again').onclick = () => show('pick');
+$('reshuffle').onclick = shuffle;
+$('backPick').onclick = () => show('pick');
 </script>
 </body>
 </html>
