@@ -16,6 +16,9 @@
   #overlay h1 { font-size: 48px; margin: 0 0 12px; color: #e33; text-shadow: 0 0 20px #f00; }
   #overlay p { line-height: 1.7; color: #ccc; }
   #overlay .go { margin-top: 18px; padding: 12px 28px; background: #c22; border-radius: 8px; font-weight: 700; }
+  .settings { margin-top: 16px; padding: 10px 18px; background: #fff1; border-radius: 8px; cursor: default; color: #ccc; font-size: 14px; }
+  .settings input { vertical-align: middle; width: 180px; margin: 0 8px; }
+  .settings small { display: block; margin-top: 4px; color: #888; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -25,6 +28,10 @@
 <div id="overlay">
   <h1 id="title">좀비 소탕</h1>
   <p id="msg">WASD 이동 · 마우스 시점 · 클릭 발사 · R 재장전 · Shift 달리기<br>좀비를 전부 처치하면 다음 웨이브!</p>
+  <div class="settings">마우스 감도
+    <input type="range" id="sens" min="1" max="20" step="1" value="5"><b id="sensVal">5</b>
+    <small>게임 중에는 [ ] 키로도 조절 가능</small>
+  </div>
   <div class="go" id="goBtn">클릭해서 시작</div>
 </div>
 <script>
@@ -53,21 +60,128 @@ const MAP = [
  "1111111111111111",
 ].map(r => r.split('').map(Number));
 const MW = 16, MH = 16;
-const solid = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH || MAP[y | 0][x | 0] > 0;
+const solid = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH || MAP[Math.floor(y)][Math.floor(x)] > 0;
+const canMove = (x, y, r) => !solid(x - r, y - r) && !solid(x + r, y - r) && !solid(x - r, y + r) && !solid(x + r, y + r);
+
+// ---------- 길찾기: 플레이어 위치에서 BFS (8방향, 모서리 끼임 방지) ----------
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const field = new Int16Array(MW * MH);
+function computeField() {
+  field.fill(-1);
+  const sx = Math.floor(P.x), sy = Math.floor(P.y);
+  if (solid(sx, sy)) return;
+  const q = [[sx, sy]]; field[sy * MW + sx] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const [cx, cy] = q[i];
+    for (const [dx, dy] of DIRS) {
+      const nx = cx + dx, ny = cy + dy;
+      if (solid(nx, ny) || field[ny * MW + nx] >= 0) continue;
+      if (dx && dy && (solid(cx + dx, cy) || solid(cx, cy + dy))) continue;
+      field[ny * MW + nx] = field[cy * MW + cx] + 1;
+      q.push([nx, ny]);
+    }
+  }
+}
+function hasLOS(ax, ay, bx, by) {
+  const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 0.15);
+  const px = -(by - ay) / d * 0.28, py = (bx - ax) / d * 0.28; // 몸 폭만큼 옆 광선도 검사
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
+    if (solid(x, y) || solid(x + px, y + py) || solid(x - px, y - py)) return false;
+  }
+  return true;
+}
+function nextTarget(e) {
+  const cx = Math.floor(e.x), cy = Math.floor(e.y);
+  let best = field[cy * MW + cx], tx = null, ty = null;
+  if (best < 0) return null;
+  for (const [dx, dy] of DIRS) {
+    const nx = cx + dx, ny = cy + dy;
+    if (solid(nx, ny)) continue;
+    if (dx && dy && (solid(cx + dx, cy) || solid(cx, cy + dy))) continue;
+    const v = field[ny * MW + nx];
+    if (v >= 0 && v < best) { best = v; tx = nx + 0.5; ty = ny + 0.5; }
+  }
+  return tx === null ? null : [tx, ty];
+}
+
+// ---------- 좀비 스프라이트 (64x96 픽셀 아트를 코드로 생성) ----------
+function makeZombie(frame, attack) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 96;
+  const g = c.getContext('2d');
+  const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const SK = '#7fa36a', SKD = '#5d7f4d', BL = '#8a0f0f';
+  const liftL = [0, 5, 0, 0][frame], liftR = [0, 0, 0, 5][frame];
+  const sway = [0, 2, 0, -2][frame];
+  // 다리 (찢어진 바지)
+  r(20, 62, 11, 34 - liftL, '#3a4458'); r(33, 62, 11, 34 - liftR, '#3a4458');
+  r(20, 62, 3, 34 - liftL, '#2c3445'); r(41, 62, 3, 34 - liftR, '#2c3445');
+  r(22, 76, 6, 5, SK); r(34, 70, 7, 6, SK); r(23, 77, 3, 2, BL); r(36, 72, 3, 2, BL);   // 찢어진 곳 + 상처
+  r(19, 92 - liftL, 13, 4, '#1c1c1c'); r(32, 92 - liftR, 13, 4, '#1c1c1c');           // 신발
+  // 몸통 (누더기 셔츠)
+  r(16, 30, 32, 32, '#6b5a46'); r(40, 30, 8, 32, '#4a3d2f'); r(16, 30, 4, 32, '#7d6b55');
+  r(16, 58, 6, 6, '#6b5a46'); r(26, 60, 5, 5, '#6b5a46'); r(37, 58, 7, 7, '#6b5a46'); r(44, 60, 4, 4, '#4a3d2f'); // 찢어진 밑단
+  r(24, 38, 12, 11, '#5a1010');                                           // 뜯긴 가슴
+  r(25, 40, 10, 1, '#d8cfae'); r(25, 43, 10, 1, '#d8cfae'); r(25, 46, 10, 1, '#d8cfae'); // 갈비뼈
+  r(18, 52, 6, 5, BL); r(38, 34, 5, 6, BL); r(32, 54, 4, 3, BL);           // 핏자국
+  // 팔
+  const ay = attack ? -16 : 0;
+  r(7, 32, 9, 16 + sway, SKD); r(48, 32, 9, 16 - sway, SKD);                // 위팔(소매 없음)
+  r(6, 40 + ay + sway, 8, 14, SK); r(50, 40 + ay - sway, 8, 14, SK);       // 앞으로 뻗은 아래팔
+  r(5, 36 + ay + sway, 10, 6, SK); r(49, 36 + ay - sway, 10, 6, SK);       // 손
+  r(5, 34 + ay + sway, 2, 3, '#d8d8b0'); r(8, 34 + ay + sway, 2, 3, '#d8d8b0'); r(12, 34 + ay + sway, 2, 3, '#d8d8b0'); // 손톱
+  r(50, 34 + ay - sway, 2, 3, '#d8d8b0'); r(54, 34 + ay - sway, 2, 3, '#d8d8b0'); r(57, 34 + ay - sway, 2, 3, '#d8d8b0');
+  r(8, 44 + ay + sway, 4, 3, BL);
+  // 목 + 머리
+  r(28, 26, 8, 6, SKD);
+  r(21, 3, 22, 24, SK); r(21, 3, 4, 24, '#8fb579'); r(39, 3, 4, 24, SKD);
+  r(21, 3, 22, 5, '#2b2a22'); r(21, 8, 4, 4, '#2b2a22'); r(38, 8, 5, 3, '#2b2a22'); r(27, 7, 3, 2, '#2b2a22'); // 헝클어진 머리
+  r(36, 9, 6, 6, BL); r(38, 10, 3, 3, '#c33333'); r(22, 14, 3, 4, SKD);     // 머리 상처
+  r(25, 12, 7, 7, '#141414'); r(34, 12, 7, 7, '#141414');                  // 퀭한 눈구멍
+  r(27, 14, 3, 3, '#ff2a2a'); r(36, 14, 3, 3, '#ff2a2a'); r(28, 15, 1, 1, '#fff'); r(37, 15, 1, 1, '#fff');
+  r(31, 19, 3, 3, SKD);                                                  // 코
+  const mh = attack ? 8 : 5;
+  r(25, 22, 16, mh, '#2a0a0a');                                          // 입
+  r(26, 22, 3, 2, '#e8e0c0'); r(31, 22, 3, 2, '#e8e0c0'); r(36, 22, 3, 2, '#e8e0c0');       // 윗니
+  r(28, 22 + mh - 2, 3, 2, '#e8e0c0'); r(34, 22 + mh - 2, 3, 2, '#e8e0c0');                 // 아랫니
+  r(30, 22 + mh, 3, 6, BL); r(29, 22 + mh + 5, 5, 3, BL);                                   // 흐르는 피
+  return c;
+}
+function whiten(src) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+const ZW = [0, 1, 2, 3].map(f => makeZombie(f, false));
+const ZA = makeZombie(1, true);
+const ZWhite = { w: ZW.map(whiten), a: whiten(ZA) };
+const tmp = document.createElement('canvas'); tmp.width = 700; tmp.height = 700;
+const tg = tmp.getContext('2d');
 
 const P = { x: 1.5, y: 1.5, a: 0.5, hp: 100, ammo: 12, mag: 12, reload: 0, shotCd: 0, flash: 0, hurt: 0, bob: 0 };
 let enemies = [], wave = 0, kills = 0, running = false, over = false;
 const keys = {};
 let mouseDX = 0;
+let sens = parseInt(localStorage.getItem('fps_sens')) || 5;
+const sensEl = document.getElementById('sens'), sensVal = document.getElementById('sensVal');
+sensEl.value = sens; sensVal.textContent = sens;
+let sensToast = 0;
+function setSens(v) {
+  sens = Math.max(1, Math.min(20, v));
+  sensEl.value = sens; sensVal.textContent = sens; sensToast = 1.2;
+  localStorage.setItem('fps_sens', sens);
+}
+sensEl.addEventListener('input', () => setSens(parseInt(sensEl.value)));
 
 function spawnWave() {
-  wave++;
+  wave++; computeField();
   const n = 3 + wave * 2;
   for (let i = 0; i < n; i++) {
     let x, y;
     do { x = 1 + Math.random() * 14; y = 1 + Math.random() * 14; }
-    while (solid(x, y) || Math.hypot(x - P.x, y - P.y) < 6);
-    enemies.push({ x, y, hp: 2 + (wave > 3 ? 1 : 0), speed: 0.9 + Math.random() * 0.5 + wave * 0.08, cd: 0, hit: 0, dead: 0 });
+    while (!canMove(x, y, 0.3) || field[Math.floor(y) * MW + Math.floor(x)] < 0 || Math.hypot(x - P.x, y - P.y) < 6);
+    enemies.push({ x, y, hp: 2 + (wave > 3 ? 1 : 0), speed: 0.9 + Math.random() * 0.5 + wave * 0.08, cd: 0, hit: 0, dead: 0, anim: Math.random() * 4, atk: 0 });
   }
   P.ammo = P.mag = 12 + 0;
 }
@@ -79,7 +193,8 @@ function start() {
 }
 
 const ov = document.getElementById('overlay');
-ov.addEventListener('click', () => {
+ov.addEventListener('click', e => {
+  if (e.target.closest('.settings')) return;
   if (over || wave === 0) start();
   cv.requestPointerLock();
 });
@@ -92,7 +207,7 @@ document.addEventListener('pointerlockchange', () => {
   }
 });
 document.addEventListener('mousemove', e => { if (running) mouseDX += e.movementX; });
-document.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyR') reload(); });
+document.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyR') reload(); if (e.code === 'BracketLeft') setSens(sens - 1); if (e.code === 'BracketRight') setSens(sens + 1); });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 cv.addEventListener('mousedown', () => { if (running) keys.Fire = true; });
 document.addEventListener('mouseup', () => { keys.Fire = false; });
@@ -141,7 +256,7 @@ function shoot() {
 }
 
 function update(dt) {
-  P.a += mouseDX * 0.0025; mouseDX = 0;
+  P.a += mouseDX * sens * 0.0005; mouseDX = 0;
   const sp = (keys.ShiftLeft ? 4 : 2.6) * dt;
   let mx = 0, my = 0;
   const fx = Math.cos(P.a), fy = Math.sin(P.a);
@@ -154,24 +269,41 @@ function update(dt) {
   const l = Math.hypot(mx, my);
   if (l) {
     mx = mx / l * sp; my = my / l * sp;
-    if (!solid(P.x + mx + Math.sign(mx) * 0.25, P.y)) P.x += mx;
-    if (!solid(P.x, P.y + my + Math.sign(my) * 0.25)) P.y += my;
+    if (canMove(P.x + mx, P.y, 0.22)) P.x += mx;
+    if (canMove(P.x, P.y + my, 0.22)) P.y += my;
     P.bob += dt * 10;
   }
-  P.shotCd -= dt; P.flash -= dt; P.hurt -= dt;
+  P.shotCd -= dt; P.flash -= dt; P.hurt -= dt; sensToast -= dt;
+  computeField();
   if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) P.ammo = P.mag; }
   if (keys.Fire) shoot();
 
   for (const e of enemies) {
     if (e.dead) { e.dead -= dt; continue; }
-    e.hit -= dt; e.cd -= dt;
+    e.hit -= dt; e.cd -= dt; e.atk -= dt;
     const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy);
     if (d > 0.8) {
-      const vx = dx / d * e.speed * dt, vy = dy / d * e.speed * dt;
-      if (!solid(e.x + vx + Math.sign(vx) * 0.25, e.y)) e.x += vx;
-      if (!solid(e.x, e.y + vy + Math.sign(vy) * 0.25)) e.y += vy;
+      // 시야가 트이면 직진, 아니면 BFS 경로를 따라 다음 칸으로
+      let tx = P.x, ty = P.y;
+      if (d > 1.2 && !hasLOS(e.x, e.y, P.x, P.y)) {
+        const t = nextTarget(e);
+        if (t) { tx = t[0]; ty = t[1]; }
+      }
+      const tdx = tx - e.x, tdy = ty - e.y, td = Math.hypot(tdx, tdy) || 1;
+      let vx = tdx / td, vy = tdy / td;
+      // 다른 좀비와 겹치지 않게 살짝 밀어내기
+      for (const o of enemies) {
+        if (o === e || o.dead) continue;
+        const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy);
+        if (od < 0.55 && od > 0.001) { vx += ox / od * 0.6; vy += oy / od * 0.6; }
+      }
+      const vl = Math.hypot(vx, vy) || 1;
+      vx = vx / vl * e.speed * dt; vy = vy / vl * e.speed * dt;
+      if (canMove(e.x + vx, e.y, 0.28)) e.x += vx;
+      if (canMove(e.x, e.y + vy, 0.28)) e.y += vy;
+      e.anim += dt * e.speed * 4;
     } else if (e.cd <= 0) {
-      e.cd = 0.8; P.hp -= 8 + wave; P.hurt = 0.25;
+      e.cd = 0.8; e.atk = 0.35; P.hp -= 8 + wave; P.hurt = 0.25;
       if (P.hp <= 0) endGame();
     }
   }
@@ -213,22 +345,33 @@ function render() {
     let da = Math.atan2(e.y - P.y, e.x - P.x) - P.a;
     da = Math.atan2(Math.sin(da), Math.cos(da));
     if (Math.abs(da) > FOV) continue;
-    const sx = (0.5 + da / FOV) * W; // 근사 투영
-    const size = Math.min(H * 2, H / (d * Math.cos(da)));
-    const left = sx - size / 4, right = sx + size / 4;
-    const top = (H - size) / 2 + bob + size * 0.1;
+    const dp = d * Math.cos(da);
+    if (dp < 0.15) continue;
+    const size = Math.min(600, H / dp);
+    const wd = size * 0.667;
+    const sx = (0.5 + Math.tan(da) / (2 * Math.tan(FOV / 2))) * W;
+    const left = sx - wd / 2;
     const fall = e.dead ? 1 - e.dead / 0.5 : 0;
-    for (let x = Math.max(0, left | 0); x < Math.min(W, right); x++) {
+    const attacking = e.atk > 0;
+    const img = e.hit > 0 ? (attacking ? ZWhite.a : ZWhite.w[Math.floor(e.anim) & 3])
+                          : (attacking ? ZA : ZW[Math.floor(e.anim) & 3]);
+    const sw = Math.max(1, Math.ceil(wd)), sh = Math.ceil(size);
+    // 거리 어둡기를 입힌 임시 스프라이트
+    tg.clearRect(0, 0, sw, sh);
+    tg.imageSmoothingEnabled = false;
+    tg.globalCompositeOperation = 'source-over';
+    tg.drawImage(img, 0, 0, sw, sh);
+    const shade = 1 - Math.max(0.25, 1 - d / 12);
+    if (e.hit <= 0) {
+      tg.globalCompositeOperation = 'source-atop';
+      tg.fillStyle = `rgba(0,0,0,${shade})`; tg.fillRect(0, 0, sw, sh);
+    }
+    const base = (H + size) / 2 + bob;              // 발 위치(바닥)
+    const dh = size * (1 - fall * 0.85);
+    for (let x = Math.max(0, Math.floor(left)); x < Math.min(W, left + wd); x++) {
       if (zbuf[x] < d) continue;
-      const u = (x - left) / (right - left);
-      const sh = Math.max(0.25, 1 - d / 12);
-      const body = e.hit > 0 ? [255, 255, 255] : [60, 140, 60];
-      ctx.fillStyle = `rgb(${body[0] * sh | 0},${body[1] * sh | 0},${body[2] * sh | 0})`;
-      ctx.fillRect(x, top + size * 0.35 + fall * size * 0.4, 1, size * 0.55 * (1 - fall));        // 몸
-      ctx.fillStyle = `rgb(${90 * sh | 0},${180 * sh | 0},${90 * sh | 0})`;
-      if (u > 0.25 && u < 0.75) ctx.fillRect(x, top + size * 0.12 + fall * size * 0.5, 1, size * 0.25 * (1 - fall * 0.6)); // 머리
-      ctx.fillStyle = '#d00';
-      if (!e.dead && ((u > 0.33 && u < 0.43) || (u > 0.57 && u < 0.67))) ctx.fillRect(x, top + size * 0.2, 1, Math.max(1, size * 0.04)); // 눈
+      const u = Math.min(sw - 1, Math.floor(x - left));
+      ctx.drawImage(tmp, u, 0, 1, sh, x, base - dh, 1, dh);
     }
   }
 
@@ -255,6 +398,8 @@ function render() {
   ctx.fillText(P.reload > 0 ? '재장전 중...' : `탄약 ${P.ammo}/${P.mag}`, W - 8, 4);
   ctx.fillStyle = '#400'; ctx.fillRect(8, H - 20, 100, 10);
   ctx.fillStyle = '#e33'; ctx.fillRect(8, H - 20, Math.max(0, P.hp), 10);
+
+  if (sensToast > 0) { ctx.textAlign = 'center'; ctx.fillStyle = '#ff0'; ctx.fillText('감도 ' + sens, W / 2, 30); }
 
   // 미니맵
   const s = 4, ox = W - MW * s - 6, oy = 28;
