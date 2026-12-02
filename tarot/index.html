@@ -258,12 +258,51 @@ SUITS.forEach((su, si) => {
     TOPIC_KEYS.forEach(t => text[t] = [su.ctx[t] + ' ' + d[t][0], su.ctx[t] + ' ' + d[t][1]]);
     DECK.push({
       en: court ? `${d.en} of ${su.en}` : `${d.en} of ${su.en}`,
-      ko: `${su.ko} ${d.ko}`, em: court ? d.em : su.em,
+      suit: si, ko: `${su.ko} ${d.ko}`, em: court ? d.em : su.em,
       num: court ? su.em : n, sub: court ? su.em : '', kw: [`${su.kw} · ${d.kw[0]}`, `${su.kw} · ${d.kw[1]}`], text,
       base: court ? 70 : (si === 2 && SWORD_BAD.includes(n) ? 35 : NUM_BASE[n]),
     });
   }
 });
+
+
+// ───────── 풀이를 길게: 위치 해설 + 실천 조언 ─────────
+const POS_NOTE = {
+  love:    ['이 카드는 지나간 인연이 지금의 마음에 남긴 영향을 보여줍니다. 과거의 경험이 연애를 대하는 태도를 만들었어요.',
+            '지금 당신의 연애 에너지를 가장 솔직하게 비추는 카드입니다. 상대와 나의 현재 거리감을 읽어보세요.',
+            '앞으로 다가올 사랑의 분위기를 알려주는 카드예요. 지금의 선택에 따라 얼마든지 결이 달라질 수 있습니다.'],
+  success: ['이 카드는 지금까지 쌓아온 노력의 방향과 질을 보여줍니다. 지나온 선택이 현재의 발판이 되었어요.',
+            '지금 처한 상황과 당신이 서 있는 위치를 비추는 카드입니다. 현재의 강점과 약점을 확인해 보세요.',
+            '앞으로 맞이할 결과의 분위기를 보여주는 카드예요. 지금의 행동에 따라 결과의 크기가 달라집니다.'],
+  money:   ['이 카드는 지금까지의 돈의 흐름과 소비·저축 습관을 보여줍니다. 과거의 패턴이 현재 재정에 남아 있어요.',
+            '지금 재정 상태와 돈을 대하는 마음가짐을 비추는 카드입니다. 수입과 지출을 한번 점검해 보세요.',
+            '앞으로의 재물 흐름을 알려주는 카드예요. 오늘의 작은 습관이 미래의 재정을 만듭니다.'],
+  daily:   ['오늘 하루 당신 곁에 머무는 기운을 보여주는 카드입니다. 하루를 시작하며 이 흐름을 기억해 두세요.'],
+};
+const SUIT_TIP = {
+  love:    ['먼저 솔직한 마음을 표현해 보세요.', '상대의 감정을 헤아리는 대화를 나눠보세요.', '말을 고르고, 오해가 없게 분명히 전하세요.', '꾸준한 신뢰와 작은 배려를 쌓아가세요.'],
+  success: ['미루지 말고 오늘 바로 첫 행동을 시작하세요.', '동료와 마음을 나누며 협력을 키우세요.', '계획과 근거를 정리해 전략적으로 움직이세요.', '기본기와 꾸준한 루틴에 집중하세요.'],
+  money:   ['활동적인 부수입이나 새 시도를 검토해 보세요.', '감정적 소비를 줄이고 만족도 높은 지출만 남기세요.', '계약서와 정보를 꼼꼼히 확인한 뒤 결정하세요.', '저축 목표를 정하고 자동이체로 꾸준히 모으세요.'],
+};
+const MAJOR_TIP = {
+  up:  { love: '마음의 확신이 설 때 용기 내어 한 걸음 다가가세요.', success: '기회가 보일 때 주저하지 말고 실행하세요.', money: '좋은 흐름을 타되, 계획한 금액 안에서 움직이세요.' },
+  rev: { love: '서두르지 말고 먼저 내 마음과 상대의 마음을 차분히 확인하세요.', success: '무리한 확장보다 점검과 재정비에 시간을 쓰세요.', money: '큰 결정은 미루고 지출과 계약을 다시 살펴보세요.' },
+};
+function longReading(c, d, topic, n) {
+  const r = d.rev ? 1 : 0, topics = topic === 'daily' ? TOPIC_KEYS : [topic];
+  const kwLine = `핵심 키워드는 「${c.kw[r]}」입니다. ` + (d.rev
+    ? '역방향으로 나온 이 카드는 에너지가 안으로 막히거나 방향이 어긋나 있음을 뜻하며, 주의와 점검을 권합니다.'
+    : '정방향으로 나온 이 카드는 에너지가 자연스럽게 흐르고 있음을 뜻하며, 좋은 기운을 활용하기 좋은 때입니다.');
+  const suitIdx = c.suit != null ? c.suit : -1;
+  return topics.map(t => {
+    const label = topic === 'daily' ? `<b>${LABEL[t]}</b> ` : '';
+    const tip = suitIdx >= 0
+      ? (d.rev ? `조심할 점: 서두르면 더 꼬일 수 있어요. 한 박자 늦추고 다음을 먼저 챙기세요 — ${SUIT_TIP[t][suitIdx]}` : `실천 조언: ${SUIT_TIP[t][suitIdx]}`)
+      : (d.rev ? `조심할 점: ${MAJOR_TIP.rev[t]}` : `실천 조언: ${MAJOR_TIP.up[t]}`);
+    const pos = topic === 'daily' ? POS_NOTE.daily[0] : POS_NOTE[t][n];
+    return `<p>${label}${c.text[t][r]}</p>` + (t === topics[0] ? `<p>${pos}</p><p>${kwLine}</p>` : '') + `<p>${tip}</p>`;
+  }).join('');
+}
 
 const TYPES = {
   love:    { name: '💘 연애운', cnt: 3, pos: ['과거의 인연', '현재의 사랑', '다가올 사랑'] },
@@ -318,9 +357,7 @@ function result() {
   picked.forEach((d, n) => {
     const c = DECK[d.i], r = d.rev ? 1 : 0;
     sum += d.rev ? c.base - 25 : c.base;
-    const body = type === 'daily'
-      ? TOPIC_KEYS.map(k => `<p><b>${LABEL[k]}</b> ${c.text[k][r]}</p>`).join('')
-      : c.text[type][r];
+    const body = longReading(c, d, type, n);
     html += `<div class="read"><h3>${T.pos[n]} · ${c.em} ${c.ko}${d.rev ? ' (역방향)' : ''}</h3>
       <div class="kw">${c.en} · ${c.kw[r]}</div>${body}</div>`;
   });
