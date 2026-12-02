@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>좋은 커피 위대한 커피</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@700&display=swap">
+<style>
+  :root {
+    --wood1: #9c6a3f; --wood2: #7a4e2b; --wood3: #5a371c;
+    --cream: #fff6e4; --ink: #3a2414; --red: #d6483a; --gold: #f6b93b; --green: #4e9a52;
+    --f: "Jua", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    --hand: "Gaegu", "Jua", cursive;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1a10; font-family: var(--f); color: var(--ink); }
+  button { font-family: inherit; cursor: pointer; }
+
+  .home-btn { position: fixed; right: 12px; bottom: 12px; z-index: 9999; padding: 8px 14px; border-radius: 999px;
+    background: #000a; color: #fff; font: 700 14px/1 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    text-decoration: none; border: 1px solid #fff6; }
+  .home-btn:active { transform: translateY(2px); }
+
+  #app { height: 100dvh; width: 100vw; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 46px 42% minmax(0, 1fr); }
+
+  /* ───── HUD ───── */
+  #hud { display: flex; align-items: center; gap: 10px; padding: 0 12px; color: #fff;
+    background: linear-gradient(#4a2c17, #331d0e); border-bottom: 3px solid #1f1108; box-shadow: 0 2px 8px #0008; z-index: 5; }
+  #hud .pill { display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 16px;
+    background: #0004; box-shadow: inset 0 1px 3px #0008; white-space: nowrap; }
+  #hud .day { background: linear-gradient(#e8a13a, #c97d1c); color: #3a1e08; box-shadow: inset 0 1px 0 #fff8, 0 2px 0 #7a4a0c; }
+  .stars { font-size: 18px; letter-spacing: 1px; background: linear-gradient(90deg, #ffd34e var(--p, 60%), #6b5a4a var(--p, 60%));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #hud .sp { flex: 1; }
+  .ibtn { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #0006; background: #f3d9a8; font-size: 17px; line-height: 1;
+    box-shadow: 0 2px 0 #7a5a30; }
+  .ibtn:active { transform: translateY(2px); box-shadow: none; }
+
+  /* ───── 가게 장면 ───── */
+  #scene { position: relative; overflow: hidden; background: #c98f5a; }
+  #bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #custLayer { position: absolute; inset: 0; }
+  .cust { position: absolute; bottom: 22px; width: clamp(104px, 21vh, 190px); transform: translateX(-50%); cursor: pointer;
+    transition: left .5s; }
+  .cust .fig { filter: drop-shadow(0 4px 4px #0006); transition: transform .2s; }
+  .cust.in { animation: walkIn .7s ease-out both; }
+  .cust.out { animation: walkOut .8s ease-in both; pointer-events: none; }
+  .cust.sel .fig { transform: translateY(-4px) scale(1.04); }
+  .cust .fig svg { display: block; width: 100%; height: auto; }
+  .cust .arrow { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 20px; color: var(--gold);
+    text-shadow: 0 2px 0 #000a; display: none; animation: bob .8s infinite alternate; }
+  .cust.sel .arrow { display: block; }
+  @keyframes bob { to { transform: translate(-50%, -6px); } }
+  @keyframes walkIn { from { transform: translateX(-50%) translateY(30px) scale(.92); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+  @keyframes walkOut { to { transform: translateX(-20%) translateY(20px) scale(.9); opacity: 0; } }
+
+  .bubble { position: absolute; left: 50%; bottom: calc(100% - 4px); transform: translateX(-50%) rotate(-1.5deg); width: max(150px, 118%);
+    padding: 7px 9px 9px; background: var(--cream); border: 2px solid #b8955f; border-radius: 12px; text-align: center;
+    box-shadow: 0 4px 0 #0003, 0 8px 14px #0004; font-size: clamp(11px, 1.7vh, 14px); line-height: 1.25; }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; background: var(--cream);
+    border: solid #b8955f; border-width: 0 2px 2px 0; transform: translateX(-50%) rotate(45deg); }
+  .cust.sel .bubble { border-color: var(--red); box-shadow: 0 0 0 3px #ffd34e, 0 8px 14px #0005; }
+  .bubble .nm { font-size: clamp(13px, 2.1vh, 17px); }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: .78em; color: #fff; vertical-align: 1px; }
+  .tag.hot { background: #e0553d; } .tag.ice { background: #3f8fd6; }
+  .bubble .mod { color: var(--red); }
+  .chips { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; margin-top: 3px; }
+  .chip { padding: 0 5px; border-radius: 8px; background: #efe0bf; font-size: .82em; border: 1px solid #d3bb8a; }
+  .pbar { height: 6px; margin-top: 5px; border-radius: 4px; background: #0002; overflow: hidden; }
+  .pbar i { display: block; height: 100%; width: 100%; background: var(--green); transition: background .3s; }
+  .react { font-size: clamp(13px, 2.1vh, 17px); }
+  .react .st { color: #f0a500; letter-spacing: 1px; }
+
+  #counter { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; z-index: 3;
+    background: linear-gradient(#c88a52 0 5px, #8a5a31 5px 7px, #6e4524 7px);
+    box-shadow: 0 -3px 8px #0006; }
+  #counter .deco { position: absolute; bottom: 24px; font-size: 30px; filter: drop-shadow(0 3px 2px #0006); }
+  #floaters { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+  .float { position: absolute; font-size: 22px; color: #ffe28a; text-shadow: 0 2px 0 #5a3500, 0 0 8px #000a; animation: floatUp 1.5s ease-out forwards; white-space: nowrap; }
+  @keyframes floatUp { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -60px); opacity: 0; } }
+
+  /* ───── 제조대 ───── */
+  #station { position: relative; display: grid; grid-template-columns: minmax(200px, 270px) 1fr; gap: 10px; padding: 10px 12px 52px;
+    background:
+      repeating-linear-gradient(90deg, #0000 0 90px, #0002 90px 92px),
+      linear-gradient(#7a4e2b, #5a371c);
+    box-shadow: inset 0 8px 14px #0007; min-height: 0; }
+  #cupZone { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  #cupStage { position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 30%, #ffe9c4, #e3b983 60%, #b98b58);
+    border: 4px solid #4a2c17; box-shadow: inset 0 0 22px #0005, 0 4px 0 #2a1608; }
+  #cupStage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18%; pointer-events: none;
+    background: linear-gradient(#0000, #00000028); }
+  #cupSvg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cupStage.shake { animation: shake .35s; }
+  #cupStage.serveAnim #cupSvg { animation: slideOut .45s ease-in forwards; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes slideOut { to { transform: translateX(120%) rotate(8deg); opacity: 0; } }
+  #streams { position: absolute; inset: 0; pointer-events: none; }
+  .stream { position: absolute; left: 50%; top: 0; width: var(--w, 7px); margin-left: calc(var(--w, 7px) / -2); height: var(--h, 50%);
+    background: var(--bg, #3b2012); border-radius: 0 0 6px 6px; transform-origin: top; animation: pour .42s ease-out forwards; }
+  @keyframes pour { 0% { transform: scaleY(0); opacity: 1; } 35% { transform: scaleY(1); opacity: 1; } 70% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+  #steam { position: absolute; left: 50%; top: 14%; width: 90px; height: 70px; margin-left: -45px; display: none; pointer-events: none; }
+  #steam.on { display: block; }
+  #steam span { position: absolute; bottom: 0; width: 10px; height: 38px; border-radius: 50%; background: #fff; filter: blur(5px); opacity: 0;
+    animation: steam 2.4s infinite ease-out; }
+  #steam span:nth-child(1) { left: 14px; } #steam span:nth-child(2) { left: 40px; animation-delay: .8s; } #steam span:nth-child(3) { left: 66px; animation-delay: 1.5s; }
+  @keyframes steam { 0% { transform: translateY(14px) scaleX(.8); opacity: 0; } 25% { opacity: .65; } 100% { transform: translateY(-34px) scaleX(1.6); opacity: 0; } }
+  #recipeHint { position: absolute; left: 6px; right: 6px; top: 6px; text-align: center; font-size: 12px; color: #5a3a1e; pointer-events: none; }
+
+  .row { display: flex; gap: 6px; }
+  .btn { flex: 1; padding: 8px 6px; border-radius: 12px; border: 2px solid #2a1608; font-size: 15px; color: #fff;
+    background: linear-gradient(#b27a45, #8a5a31); box-shadow: 0 4px 0 #3b2210, inset 0 1px 0 #fff4; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #3b2210; }
+  .btn.hot { background: linear-gradient(#e8664c, #c0402c); } .btn.ice { background: linear-gradient(#58a6ea, #2f78bb); }
+  .btn.sel { outline: 3px solid var(--gold); }
+  .btn.serve { background: linear-gradient(#5fbe63, #3b8f3f); font-size: 18px; flex: 1.6; }
+  .btn.trash { background: linear-gradient(#8a8f98, #5d626b); flex: .8; }
+  .btn:disabled { filter: grayscale(.7) brightness(.8); }
+
+  #shelves { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding-right: 2px; }
+  .shelf { position: relative; flex: 1; min-height: 78px; display: flex; align-items: flex-end; justify-content: space-evenly; gap: 4px;
+    padding: 4px 10px 10px; border-radius: 6px;
+    background: linear-gradient(#0000 0 calc(100% - 9px), #c58a52 calc(100% - 9px) calc(100% - 6px), #8a5a31 calc(100% - 6px)), #00000026;
+    box-shadow: inset 0 2px 8px #0006; }
+  .shelf .cap { position: absolute; left: 10px; top: 2px; font-size: 11px; color: #f3d9a8; opacity: .75; }
+  .ing { position: relative; flex: 1; max-width: 104px; min-width: 56px; padding: 0 0 2px; border: 0; background: none; color: #fff7e6; font-size: 12px;
+    text-align: center; transition: transform .1s; text-shadow: 0 1px 2px #000; }
+  .ing:active:not(.busy) { transform: translateY(3px) scale(.96); }
+  .ing .ico { display: block; height: clamp(34px, 7vh, 58px); }
+  .ing .ico svg { height: 100%; width: auto; filter: drop-shadow(0 3px 2px #0007); }
+  .ing .lb { display: block; margin-top: 1px; white-space: nowrap; }
+  .ing .cnt { position: absolute; right: 8%; top: -2px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--red); color: #fff; font-style: normal;
+    font-size: 12px; border: 2px solid #fff; display: none; }
+  .ing .cnt.on { display: block; }
+  .ing.locked .ico { filter: grayscale(1) brightness(.55); }
+  .ing.locked::after { content: "🔒"; position: absolute; left: 50%; top: 20%; transform: translateX(-50%); font-size: 18px; }
+  .ing .prog { position: absolute; left: 12%; right: 12%; bottom: 18px; height: 6px; border-radius: 3px; background: #0008; display: none; overflow: hidden; }
+  .ing .prog b { display: block; height: 100%; width: 0; background: #ffd34e; }
+  .ing.busy .prog { display: block; } .ing.busy .ico { animation: rumble .12s infinite; }
+  @keyframes rumble { 50% { transform: translate(1px, 1px) rotate(1deg); } }
+
+  /* ───── 오버레이 ───── */
+  .ov { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; padding: 14px; overflow: auto;
+    background: radial-gradient(#0000 30%, #000a), #2a1a10dd; }
+  .ov.on { display: flex; }
+  .card { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 18px 20px 20px; border-radius: 18px; text-align: center;
+    background: var(--cream) repeating-linear-gradient(0deg, #0000 0 27px, #d9c7a022 27px 28px); border: 5px solid #5a371c; box-shadow: 0 0 0 3px #c58a52, 0 20px 40px #000a; }
+  .card h2 { margin: 0 0 6px; font-size: 26px; }
+  .card h3 { margin: 12px 0 6px; font-size: 18px; border-bottom: 2px dashed #b8955f; padding-bottom: 3px; }
+  .big { display: block; width: 100%; margin-top: 14px; padding: 12px; border-radius: 14px; border: 3px solid #2a1608; font-size: 20px; color: #fff;
+    background: linear-gradient(#5fbe63, #3b8f3f); box-shadow: 0 5px 0 #1e5a22; }
+  .big:active { transform: translateY(4px); box-shadow: 0 1px 0 #1e5a22; }
+  .big.alt { background: linear-gradient(#b27a45, #8a5a31); box-shadow: 0 5px 0 #3b2210; font-size: 16px; padding: 8px; }
+
+  #title { background: radial-gradient(ellipse at 50% 35%, #8a5a31, #2a1a10 75%); }
+  #title .logo { margin: 0; font-size: clamp(34px, 8vw, 60px); line-height: 1.05; color: #fff3d6;
+    text-shadow: 0 3px 0 #7a3b12, 0 6px 0 #4a2208, 0 12px 22px #000a; -webkit-text-stroke: 2px #3a1e08; paint-order: stroke fill; }
+  #title .logo em { font-style: normal; color: #ffc64a; }
+  #title .en { margin: 6px 0 0; font-family: var(--hand); font-size: 22px; color: #f1d7a4; letter-spacing: 2px; }
+  #title .wrap { text-align: center; width: min(420px, 100%); }
+  #title svg { width: clamp(130px, 28vh, 230px); margin: 4px auto -6px; display: block; filter: drop-shadow(0 10px 8px #000a); }
+  #title .tips { margin: 14px 0 0; color: #f1d7a4; font-size: 13px; line-height: 1.5; }
+
+  .stat { display: flex; justify-content: space-between; padding: 3px 4px; font-size: 16px; border-bottom: 1px dotted #b8955f; }
+  .stat b { color: #a14a12; }
+  .grade { font-size: 62px; line-height: 1; color: var(--red); transform: rotate(-8deg); display: inline-block; text-shadow: 2px 2px 0 #fff; }
+  .shop { display: grid; gap: 7px; text-align: left; }
+  .shopitem { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; background: #fff; border: 2px solid #d3bb8a; }
+  .shopitem .ic { font-size: 28px; }
+  .shopitem .tx { flex: 1; font-size: 14px; line-height: 1.25; } .shopitem .tx small { color: #7a6448; font-size: 12px; }
+  .shopitem button { padding: 7px 12px; border-radius: 10px; border: 2px solid #1e5a22; background: linear-gradient(#5fbe63, #3b8f3f); color: #fff; font-size: 14px; white-space: nowrap; }
+  .shopitem button:disabled { background: #bbb; border-color: #888; color: #eee; }
+  .shopitem.done { opacity: .6; }
+  .lv { letter-spacing: 2px; color: #d9831f; }
+
+  .rcp { display: flex; align-items: center; gap: 8px; padding: 5px 8px; margin-bottom: 5px; border-radius: 10px; background: #fff; border: 2px solid #d3bb8a; text-align: left; }
+  .rcp .rn { width: 130px; font-size: 15px; } .rcp .rc { flex: 1; display: flex; flex-wrap: wrap; gap: 2px; } .rcp .rp { color: #a14a12; font-size: 13px; }
+
+  #banner { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; pointer-events: none; }
+  #banner.on { display: flex; }
+  #banner div { padding: 14px 40px; font-size: clamp(30px, 7vw, 56px); color: #fff3d6; text-shadow: 0 4px 0 #5a2c0a, 0 0 22px #000;
+    background: linear-gradient(90deg, #0000, #000a 20%, #000a 80%, #0000); animation: banner 1.8s ease-out forwards; }
+  @keyframes banner { 0% { transform: translateX(-80%); opacity: 0; } 20% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(40%); opacity: 0; } }
+  #toast { position: fixed; left: 50%; top: 58px; transform: translateX(-50%) translateY(-10px); z-index: 120; padding: 8px 16px; border-radius: 999px; background: #000c;
+    color: #fff; font-size: 15px; opacity: 0; transition: .25s; pointer-events: none; white-space: nowrap; }
+  #toast.on { opacity: 1; transform: translateX(-50%); }
+
+  @media (max-width: 760px) {
+    #app { grid-template-rows: 46px 36% minmax(0, 1fr); }
+    #station { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 40%) minmax(0, 1fr); padding-bottom: 50px; }
+    #cupZone { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+    .btn { font-size: 13px; padding: 4px; }
+    #cupStage { grid-row: 1 / 3; }
+    #cupZone .cupBtns, #cupZone .actBtns { flex-direction: column; }
+    #hud { gap: 5px; padding: 0 6px; }
+    #hud .pill { padding: 3px 7px; font-size: 12px; } #hud .rep { display: none; } .ibtn { width: 30px; height: 30px; flex: none; } .stars { font-size: 14px; }
+    .cust { width: clamp(80px, 26vw, 120px); }
+    .bubble { width: 150%; font-size: 10px; }
+    .ing { min-width: 48px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<a class="home-btn" href="../">🏠 메인 메뉴</a>
+
+<div id="app">
+  <header id="hud">
+    <div class="pill day">☀ DAY <b id="hDay">1</b></div>
+    <div class="pill">💰 <b id="hMoney">0</b></div>
+    <div class="pill rep" title="가게 평판">평판 <span class="stars" id="hRep">★★★★★</span></div>
+    <div class="pill">남은 손님 <b id="hLeft">0</b></div>
+    <div class="sp"></div>
+    <button class="ibtn" id="bBook" title="레시피 북">📖</button>
+    <button class="ibtn" id="bMute" title="소리">🔊</button>
+  </header>
+
+  <section id="scene">
+    <svg id="bg" viewBox="0 0 1600 480" preserveAspectRatio="xMidYMid slice"></svg>
+    <div id="custLayer"></div>
+    <div id="counter">
+      <span class="deco" style="left:3%">🧾</span>
+      <span class="deco" style="left:11%">🍰</span>
+      <span class="deco" style="right:4%">🫙</span>
+      <span class="deco" style="right:11%">🪴</span>
+    </div>
+    <div id="floaters"></div>
+  </section>
+
+  <section id="station">
+    <div id="cupZone">
+      <div id="cupStage">
+        <div id="steam"><span></span><span></span><span></span></div>
+        <svg id="cupSvg" viewBox="0 0 220 280"></svg>
+        <div id="streams"></div>
+      </div>
+      <div class="row cupBtns">
+        <button class="btn hot" data-cup="hot">🔥 핫 컵</button>
+        <button class="btn ice" data-cup="ice">🧊 아이스 컵</button>
+      </div>
+      <div class="row actBtns">
+        <button class="btn trash" id="bTrash">🗑 비우기</button>
+        <button class="btn serve" id="bServe">서빙 ▶</button>
+      </div>
+    </div>
+    <div id="shelves"></div>
+  </section>
+</div>
+
+<div id="banner"><div id="bannerTx"></div></div>
+<div id="toast"></div>
+
+<div class="ov on" id="title">
+  <div class="wrap">
+    <svg viewBox="0 0 220 220">
+      <defs>
+        <linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9c9aa"/></linearGradient>
+      </defs>
+      <ellipse cx="110" cy="196" rx="92" ry="14" fill="#3a2010"/><ellipse cx="110" cy="190" rx="90" ry="13" fill="url(#tg)"/>
+      <path d="M44 70 L54 168 Q56 184 76 184 L144 184 Q164 184 166 168 L176 70 Z" fill="url(#tg)" stroke="#8a6a44" stroke-width="3"/>
+      <path d="M176 88 C214 88 214 150 164 156" fill="none" stroke="#e8dcc0" stroke-width="12" stroke-linecap="round"/>
+      <ellipse cx="110" cy="70" rx="66" ry="14" fill="#5a2f14"/><ellipse cx="110" cy="70" rx="58" ry="10" fill="#8a4b1e"/>
+      <path d="M72 70 Q110 52 148 70 Q110 84 72 70Z" fill="#fff3da"/>
+      <path d="M86 69 Q98 60 110 66 Q122 72 134 64" stroke="#8a4b1e" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M98 40 Q86 24 100 10 M122 44 Q112 28 126 12" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>
+      <path d="M70 110 Q110 134 150 110" stroke="#c0402c" stroke-width="4" fill="none"/><text x="110" y="150" text-anchor="middle" font-size="34" fill="#c0402c">☕</text>
+    </svg>
+    <h1 class="logo">좋은 커피<br><em>위대한</em> 커피</h1>
+    <p class="en">Good Coffee, Great Coffee</p>
+    <button class="big" id="bNew">☕ 새로 시작</button>
+    <button class="big alt" id="bCont" style="display:none">이어하기</button>
+    <p class="tips">주문 쪽지를 보고 컵 → 재료 순서로 음료를 만들어<br>손님에게 서빙하세요. 정확할수록, 빠를수록 팁이 늘어요!</p>
+  </div>
+</div>
+
+<div class="ov" id="bookOv"><div class="card"><h2>📖 레시피 북</h2><div id="bookList"></div><button class="big" id="bBookClose">닫기</button></div></div>
+
+<div class="ov" id="endOv"><div class="card">
+  <h2 id="endTitle">DAY 1 마감!</h2>
+  <div class="grade" id="endGrade">A</div>
+  <div id="endStats"></div>
+  <h3>🛒 가게 상점 <span style="font-size:14px">(보유 <b id="endMoney"></b>)</span></h3>
+  <div class="shop" id="shopList"></div>
+  <button class="big" id="bNext">다음 날 영업 시작 ▶</button>
+</div></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const seeded = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+const mix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+
+/* ═══════════ 데이터 ═══════════ */
+const CAP = 9;
+const ING = {
+  shot:    { n: '에스프레소', s: '샷',      vol: 1,  layer: 1, color: '#2a1409', time: 1.1, grp: 'bar' },
+  water:   { n: '뜨거운 물',  s: '뜨거운물', vol: 2,  layer: 1, color: '#74482a', grp: 'bar' },
+  steamed: { n: '스팀 우유',  s: '스팀우유', vol: 2,  layer: 1, color: '#f2dfc0', time: 1.0, grp: 'bar' },
+  cold:    { n: '찬 우유',    s: '찬우유',   vol: 2,  layer: 1, color: '#f8f1e4', grp: 'bar' },
+  foam:    { n: '우유 거품',  s: '거품',     vol: 1,  layer: 1, color: '#fffaf0', grp: 'bar' },
+  ice:     { n: '얼음',       s: '얼음',     vol: 2,  grp: 'bar' },
+  vanilla: { n: '바닐라 시럽', s: '바닐라',  vol: .5, layer: 1, color: '#ecd08b', pack: 'syrup', grp: 'mix' },
+  caramel: { n: '카라멜 시럽', s: '카라멜',  vol: .5, layer: 1, color: '#c47a2a', pack: 'syrup', grp: 'mix' },
+  choco:   { n: '초코 시럽',  s: '초코',     vol: .5, layer: 1, color: '#4a2515', pack: 'choco', grp: 'mix' },
+  matcha:  { n: '말차 가루',  s: '말차',     vol: 1,  layer: 1, color: '#6f9c3d', pack: 'matcha', grp: 'mix' },
+  cinn:    { n: '시나몬',     s: '시나몬',   vol: 0,  pack: 'cinnamon', grp: 'mix' },
+  whip:    { n: '휘핑크림',   s: '휘핑',     vol: 0,  pack: 'choco', grp: 'top' },
+  cdriz:   { n: '카라멜 드리즐', s: '카라멜드리즐', vol: 0, color: '#d9822b', pack: 'syrup', grp: 'top' },
+  chdriz:  { n: '초코 드리즐', s: '초코드리즐', vol: 0, color: '#3a1a0c', pack: 'choco', grp: 'top' },
+};
+const LIQ_ORDER = ['vanilla', 'caramel', 'choco', 'matcha', 'shot', 'water', 'steamed', 'cold', 'foam'];
+const GROUPS = [['bar', '☕ 에스프레소 바'], ['mix', '🍯 시럽 · 가루'], ['top', '🍦 토핑']];
+
+const RECIPES = [
+  { id: 'espresso',  n: '에스프레소',        cup: 'hot', price: 2800, ing: { shot: 2 } },
+  { id: 'americano', n: '아메리카노',        cup: 'hot', price: 3200, ing: { shot: 2, water: 2 } },
+  { id: 'iceame',    n: '아이스 아메리카노', cup: 'ice', price: 3500, ing: { shot: 2, water: 1, ice: 2 } },
+  { id: 'latte',     n: '카페라떼',          cup: 'hot', price: 4000, ing: { shot: 2, steamed: 2, foam: 1 } },
+  { id: 'icelatte',  n: '아이스 카페라떼',   cup: 'ice', price: 4300, ing: { shot: 2, cold: 1, ice: 2 } },
+  { id: 'cappu',     n: '카푸치노',          cup: 'hot', price: 4200, ing: { shot: 2, steamed: 1, foam: 2, cinn: 1 }, pack: 'cinnamon' },
+  { id: 'vanilla',   n: '바닐라 라떼',       cup: 'hot', price: 4800, ing: { shot: 2, vanilla: 2, steamed: 2, foam: 1 }, pack: 'syrup' },
+  { id: 'icevanilla',n: '아이스 바닐라 라떼', cup: 'ice', price: 5000, ing: { shot: 2, vanilla: 2, cold: 1, ice: 2 }, pack: 'syrup' },
+  { id: 'carlatte',  n: '카라멜 라떼',       cup: 'hot', price: 5000, ing: { shot: 2, caramel: 2, steamed: 2, foam: 1, cdriz: 1 }, pack: 'syrup' },
+  { id: 'macchiato', n: '카라멜 마키아토',   cup: 'hot', price: 5300, ing: { shot: 2, vanilla: 1, steamed: 2, foam: 1, cdriz: 2 }, pack: 'syrup' },
+  { id: 'mocha',     n: '카페모카',          cup: 'hot', price: 5500, ing: { shot: 2, choco: 2, steamed: 2, whip: 1, chdriz: 1 }, pack: 'choco' },
+  { id: 'hotchoco',  n: '핫초코',            cup: 'hot', price: 4500, ing: { choco: 3, steamed: 2, whip: 1 }, pack: 'choco' },
+  { id: 'matcha',    n: '말차 라떼',         cup: 'hot', price: 5000, ing: { matcha: 2, steamed: 2, foam: 1 }, pack: 'matcha' },
+  { id: 'icematcha', n: '아이스 말차 라떼',  cup: 'ice', price: 5300, ing: { matcha: 2, cold: 1, ice: 2 }, pack: 'matcha' },
+];
+const MODS = [
+  { t: '샷 추가',        add: 300, ok: r => r.ing.shot,  fn: i => { i.shot++; } },
+  { t: '샷 하나만',      add: -200, ok: r => r.ing.shot === 2, fn: i => { i.shot--; } },
+  { t: '얼음 많이',      add: 0,   ok: r => r.cup === 'ice' && r.ing.ice, fn: i => { i.ice++; } },
+  { t: '거품 빼고',      add: 0,   ok: r => r.ing.foam, fn: i => { delete i.foam; } },
+  { t: '휘핑 추가',      add: 500, ok: (r, has) => has('whip') && r.cup === 'hot', fn: i => { i.whip = (i.whip || 0) + 1; } },
+  { t: '바닐라 시럽 추가', add: 400, ok: (r, has) => has('vanilla') && !r.ing.vanilla && r.ing.steamed, fn: i => { i.vanilla = 1; } },
+  { t: '시나몬 뿌려서',  add: 100, ok: (r, has) => has('cinn') && !r.ing.cinn && r.cup === 'hot' && r.ing.foam, fn: i => { i.cinn = 1; } },
+];
+const PACKS = {
+  cinnamon: { n: '시나몬 세트', d: '시나몬 가루 · 카푸치노', price: 8000, ic: '🌰' },
+  syrup:    { n: '시럽 세트', d: '바닐라·카라멜 시럽, 카라멜 드리즐 · 바닐라 라떼, 카라멜 라떼, 마키아토', price: 18000, ic: '🍯' },
+  choco:    { n: '초코 세트', d: '초코 시럽·드리즐, 휘핑크림 · 카페모카, 핫초코', price: 28000, ic: '🍫' },
+  matcha:   { n: '말차 세트', d: '말차 가루 · 말차 라떼 (핫/아이스)', price: 36000, ic: '🍵' },
+};
+const UPG = {
+  machine: { n: '프로 에스프레소 머신', d: '샷 추출·우유 스팀이 더 빨라져요', ic: '⚙️', cost: [15000, 32000, 60000] },
+  seat:    { n: '푹신한 소파 & 잔잔한 음악', d: '손님이 더 오래 기다려줘요 (+15%)', ic: '🛋️', cost: [12000, 26000, 50000] },
+  sign:    { n: '예쁜 간판 & 메뉴판', d: '모든 메뉴 가격 +10%', ic: '🪧', cost: [20000, 40000, 80000] },
+};
+
+/* ═══════════ 저장 ═══════════ */
+const KEY = 'goodGreatCoffee_v1';
+const fresh = () => ({ day: 1, money: 0, rep: 3, packs: [], upg: { machine: 0, seat: 0, sign: 0 }, best: 0 });
+let S = fresh(), muted = false;
+try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.day) S = Object.assign(fresh(), j, { upg: Object.assign(fresh().upg, j.upg) }); muted = localStorage.getItem(KEY + '_mute') === '1'; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const hasPack = k => !k || S.packs.includes(k);
+const has = k => hasPack(ING[k].pack);
+
+/* ═══════════ 소리 ═══════════ */
+let AC;
+function tone(f, t0, d, type = 'sine', v = .07) {
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + t0;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
+  } catch (e) {}
+}
+const SND = {
+  bell: () => { tone(1318, 0, .5, 'sine', .09); tone(1760, .12, .6, 'sine', .07); },
+  pour: () => tone(300 + Math.random() * 60, 0, .12, 'triangle', .05),
+  coin: () => { tone(1568, 0, .12, 'square', .04); tone(2093, .09, .25, 'square', .04); },
+  err:  () => tone(150, 0, .25, 'sawtooth', .06),
+  fan:  () => [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .09, .25, 'triangle', .07)),
+  mad:  () => { tone(220, 0, .2, 'sawtooth', .05); tone(165, .15, .3, 'sawtooth', .05); },
+};
+
+/* ═══════════ 재료 아이콘 (SVG) ═══════════ */
+const sv = x => `<svg viewBox="0 0 64 64">${x}</svg>`;
+function icon(k) {
+  const c = ING[k].color;
+  switch (k) {
+    case 'shot': return sv(`<rect x="5" y="6" width="54" height="34" rx="7" fill="#b9c0cb" stroke="#5f6674" stroke-width="2"/><rect x="5" y="6" width="54" height="10" rx="6" fill="#e1e6ee"/>
+      <circle cx="17" cy="27" r="6" fill="#fff" stroke="#555" stroke-width="2"/><path d="M17 27 L20 23.5" stroke="#d33" stroke-width="2"/>
+      <rect x="28" y="22" width="26" height="9" rx="2" fill="#454a55"/><rect x="31" y="31" width="5" height="5" fill="#22252b"/><rect x="46" y="31" width="5" height="5" fill="#22252b"/>
+      <path d="M26 42 h20 l-2 14 h-16z" fill="#fff" stroke="#8a8f99" stroke-width="2"/><rect x="28" y="44" width="16" height="4" fill="#4a2a14"/>
+      <rect x="3" y="57" width="58" height="5" rx="2" fill="#4b4f59"/>`);
+    case 'water': return sv(`<path d="M16 26 Q16 14 32 14 Q48 14 48 26 L50 52 Q50 58 44 58 H20 Q14 58 14 52Z" fill="#cfd5de" stroke="#5f6674" stroke-width="2"/>
+      <path d="M48 24 L60 14 L62 18 L50 32Z" fill="#cfd5de" stroke="#5f6674" stroke-width="2"/><path d="M16 22 C2 22 2 46 16 46" fill="none" stroke="#3a2a20" stroke-width="5"/>
+      <rect x="28" y="8" width="8" height="8" rx="3" fill="#3a2a20"/><path d="M20 24 Q22 40 20 54" stroke="#fff" stroke-width="3" opacity=".55" fill="none"/>
+      <path d="M62 8 q-4 -4 0 -8" stroke="#fff" stroke-width="2" fill="none" opacity=".8"/>`);
+    case 'steamed': return sv(`<path d="M14 22 H44 L40 56 Q40 60 36 60 H22 Q18 60 18 56Z" fill="#d8dde6" stroke="#5f6674" stroke-width="2"/><path d="M14 22 L6 18 L14 28" fill="#d8dde6" stroke="#5f6674" stroke-width="2"/>
+      <path d="M44 28 C58 28 58 46 42 46" fill="none" stroke="#2f2a28" stroke-width="5"/><rect x="14" y="22" width="30" height="5" fill="#f4f6fa" stroke="#5f6674" stroke-width="1"/>
+      <path d="M22 8 q-5 6 0 12 M30 6 q-5 6 0 14 M38 8 q-5 6 0 12" stroke="#fff" stroke-width="3" fill="none" opacity=".85" stroke-linecap="round"/>
+      <path d="M22 30 Q24 44 22 56" stroke="#fff" stroke-width="3" opacity=".6" fill="none"/>`);
+    case 'cold': return sv(`<path d="M16 22 L32 8 L48 22Z" fill="#4d8fd6" stroke="#2a5a96" stroke-width="2"/><rect x="16" y="22" width="32" height="38" fill="#fdfdfd" stroke="#8a97a8" stroke-width="2"/>
+      <rect x="16" y="34" width="32" height="12" fill="#4d8fd6"/><path d="M32 36 q-5 6 0 8 q5 -2 0 -8" fill="#fff"/><text x="32" y="56" font-size="9" text-anchor="middle" fill="#2a5a96">MILK</text>`);
+    case 'foam': return sv(`<path d="M14 30 H50 L46 58 H18Z" fill="#fff" stroke="#8a97a8" stroke-width="2"/><circle cx="22" cy="26" r="9" fill="#fffaf0" stroke="#e5d8be" stroke-width="2"/>
+      <circle cx="34" cy="20" r="11" fill="#fffaf0" stroke="#e5d8be" stroke-width="2"/><circle cx="44" cy="27" r="8" fill="#fffaf0" stroke="#e5d8be" stroke-width="2"/><rect x="18" y="38" width="28" height="8" fill="#e8d7b5"/>`);
+    case 'ice': return sv(`<g stroke="#8fc6ea" stroke-width="2"><rect x="6" y="28" width="26" height="26" rx="5" fill="#d9f0ff" transform="rotate(-10 19 41)"/><rect x="30" y="26" width="26" height="26" rx="5" fill="#cbe9fb" transform="rotate(8 43 39)"/>
+      <rect x="18" y="8" width="26" height="26" rx="5" fill="#e6f6ff" transform="rotate(-4 31 21)"/></g><path d="M12 36 l8 -3 M36 32 l8 -2 M24 14 l8 -2" stroke="#fff" stroke-width="3" opacity=".9" stroke-linecap="round"/>`);
+    case 'vanilla': case 'caramel': case 'choco': return sv(`<rect x="27" y="4" width="10" height="6" rx="2" fill="#555"/><rect x="29" y="9" width="6" height="8" fill="#888"/><path d="M36 6 h12 v4 h-12" fill="#666"/>
+      <path d="M20 22 Q20 16 32 16 Q44 16 44 22 V54 Q44 60 38 60 H26 Q20 60 20 54Z" fill="${c}" stroke="#0005" stroke-width="2"/><rect x="21" y="30" width="22" height="16" rx="2" fill="#fff8e8" opacity=".95"/>
+      <text x="32" y="42" font-size="9" text-anchor="middle" fill="#3a2414">${k === 'vanilla' ? 'VAN' : k === 'caramel' ? 'CARA' : 'CHOC'}</text><path d="M25 20 V56" stroke="#fff" stroke-width="3" opacity=".35"/>`);
+    case 'matcha': return sv(`<rect x="12" y="18" width="40" height="40" rx="6" fill="#5a8a3a" stroke="#34561f" stroke-width="2"/><rect x="10" y="12" width="44" height="10" rx="4" fill="#7ab050" stroke="#34561f" stroke-width="2"/>
+      <circle cx="32" cy="40" r="10" fill="#f3f7e8"/><text x="32" y="44" font-size="12" text-anchor="middle" fill="#3b6a22">茶</text><path d="M44 8 l12 10" stroke="#c8a064" stroke-width="3" stroke-linecap="round"/>`);
+    case 'cinn': return sv(`<rect x="18" y="20" width="28" height="38" rx="6" fill="#d9b890" fill-opacity=".55" stroke="#8a6a44" stroke-width="2"/><rect x="20" y="34" width="24" height="22" rx="4" fill="#a8602c"/>
+      <rect x="16" y="8" width="32" height="14" rx="4" fill="#aeb4bf" stroke="#5f6674" stroke-width="2"/><g fill="#444"><circle cx="24" cy="15" r="1.5"/><circle cx="32" cy="15" r="1.5"/><circle cx="40" cy="15" r="1.5"/></g>
+      <path d="M12 52 q8 -8 6 -14 M52 50 l-4 -8" stroke="#8a4a1e" stroke-width="3" stroke-linecap="round"/>`);
+    case 'whip': return sv(`<path d="M32 4 Q24 12 26 16 H38 Q40 12 32 4Z" fill="#fff" stroke="#d8cdb8" stroke-width="2"/><rect x="26" y="16" width="12" height="6" fill="#888"/>
+      <rect x="18" y="22" width="28" height="38" rx="5" fill="#f2f6ff" stroke="#7d8aa5" stroke-width="2"/><rect x="18" y="32" width="28" height="14" fill="#e8584d"/><text x="32" y="43" font-size="9" text-anchor="middle" fill="#fff">CREAM</text>`);
+    case 'cdriz': case 'chdriz': return sv(`<path d="M32 4 L38 20 H26Z" fill="#eee" stroke="#999" stroke-width="2"/><path d="M24 20 H40 L44 54 Q44 60 38 60 H26 Q20 60 20 54Z" fill="${c}" stroke="#0006" stroke-width="2"/>
+      <path d="M26 28 V52" stroke="#fff" stroke-width="3" opacity=".35"/><path d="M32 2 q-3 -2 -6 1" stroke="${c}" stroke-width="3" fill="none"/>`);
+  }
+  return sv('');
+}
+const chipTx = (k, n) => `${ING[k].s}${n > 1 ? '×' + n : ''}`;
+const chipsHTML = r => `<div class="chips">${Object.entries(r.ing).map(([k, n]) => `<span class="chip">${chipTx(k, n)}</span>`).join('')}</div>`;
+
+/* ═══════════ 컵 그리기 ═══════════ */
+const CUPS = {
+  hot: { top: 82, bot: 232, xt: [48, 172], xb: [60, 160] },
+  ice: { top: 46, bot: 248, xt: [40, 180], xb: [62, 158] },
+};
+const volOf = ing => Object.entries(ing).reduce((s, [k, n]) => s + ING[k].vol * n, 0);
+
+function cupSVG(cup) {
+  if (!cup.type) return `<g opacity=".7"><path d="M48 82 L60 232 Q62 242 72 242 H148 Q158 242 160 232 L172 82" fill="none" stroke="#7a5a3a" stroke-width="3" stroke-dasharray="9 8"/>
+    <text x="110" y="146" text-anchor="middle" fill="#6a4a2a" font-size="15">컵을 골라주세요</text></g>`;
+  const g = CUPS[cup.type], H = g.bot - g.top, ing = cup.ing;
+  const vol = volOf(ing), fh = Math.min(1, vol / CAP) * H, yTop = g.bot - fh;
+  const xl = y => g.xt[0] + (g.xb[0] - g.xt[0]) * (y - g.top) / H, xr = y => g.xt[1] + (g.xb[1] - g.xt[1]) * (y - g.top) / H;
+  const body = `M${g.xt[0]} ${g.top} L${g.xt[1]} ${g.top} L${g.xb[1]} ${g.bot - 10} Q${g.xb[1]} ${g.bot} ${g.xb[1] - 10} ${g.bot} L${g.xb[0] + 10} ${g.bot} Q${g.xb[0]} ${g.bot} ${g.xb[0]} ${g.bot - 10}Z`;
+  let o = `<defs><clipPath id="cc"><path d="${body}"/></clipPath><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <radialGradient id="whg" cx=".4" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#efe3cb"/></radialGradient>
+    <linearGradient id="sau" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#e5dcc8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>`;
+  o += `<ellipse cx="110" cy="${cup.type === 'hot' ? 246 : 256}" rx="${cup.type === 'hot' ? 88 : 60}" ry="${cup.type === 'hot' ? 14 : 9}" fill="#0003"/>`;
+  if (cup.type === 'hot') {
+    o += `<ellipse cx="110" cy="240" rx="88" ry="14" fill="url(#sau)" stroke="#b9a98a" stroke-width="2"/><ellipse cx="110" cy="238" rx="56" ry="8" fill="#0000001a"/>`;
+    o += `<path d="M171 100 C214 98 214 188 163 194" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="13" stroke-linecap="round"/><path d="M171 100 C214 98 214 188 163 194" fill="none" stroke="#9fb4c4" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  o += `<path d="${body}" fill="#ffffff" fill-opacity=".22"/>`;
+  // 액체
+  const layers = LIQ_ORDER.filter(k => ing[k]).map(k => ({ k, v: ING[k].vol * ing[k] }));
+  const liqVol = layers.reduce((s, l) => s + l.v, 0);
+  o += `<g clip-path="url(#cc)">`;
+  if (fh > 0) {
+    if (!liqVol) o += `<rect x="0" y="${yTop}" width="220" height="300" fill="#bfe3ff" fill-opacity=".35"/>`;
+    else {
+      o += `<g filter="url(#soft)">`;
+      let y = g.bot + 12, hs = layers.map(l => l.v / liqVol * fh);
+      layers.forEach((l, i) => { const h = hs[i] + (i === 0 ? 14 : 0); y -= hs[i]; o += `<rect x="-10" y="${y.toFixed(1)}" width="240" height="${(h + 1.5).toFixed(1)}" fill="${ING[l.k].color}"/>`; });
+      o += `</g>`;
+      const top = layers[layers.length - 1].k;
+      if (top === 'shot') o += `<rect x="0" y="${yTop}" width="220" height="6" fill="#b9793a" opacity=".85"/>`;
+    }
+    o += `<rect x="40" y="${yTop}" width="14" height="${fh}" fill="#fff" opacity=".18"/><rect x="150" y="${yTop}" width="6" height="${fh}" fill="#fff" opacity=".1"/>`;
+  }
+  // 얼음
+  if (ing.ice) {
+    const nC = ing.ice * 3, iceH = Math.max(34, Math.min(fh, ing.ice * 2 / CAP * H * 1.35));
+    for (let i = 0; i < nC; i++) {
+      const y = Math.max(g.top + 4, yTop - 6) + seeded(i, 1) * iceH * .85, s = 25 + seeded(i, 2) * 9;
+      const x = xl(y) + 8 + seeded(i, 3) * (xr(y) - xl(y) - 16 - s), rot = (seeded(i, 4) - .5) * 50;
+      o += `<g transform="rotate(${rot.toFixed(0)} ${(x + s / 2).toFixed(1)} ${(y + s / 2).toFixed(1)})"><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="6" fill="#eaf8ff" fill-opacity=".5" stroke="#fff" stroke-opacity=".85" stroke-width="2"/>
+        <path d="M${(x + 5).toFixed(1)} ${(y + 8).toFixed(1)} l7 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/></g>`;
+    }
+  }
+  o += `</g>`;
+  // 빨대
+  if (cup.type === 'ice') o += `<path d="M132 4 L118 236" stroke="#e8483c" stroke-width="8" stroke-linecap="round" opacity=".92"/><path d="M132 4 L118 236" stroke="#fff" stroke-width="8" stroke-dasharray="10 12" opacity=".85"/>`;
+  // 유리 외곽 / 하이라이트
+  o += `<path d="${body}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="3.5"/><path d="${body}" fill="none" stroke="#7d97a8" stroke-opacity=".45" stroke-width="1.2"/>
+    <path d="M${g.xt[0] + 9} ${g.top + 12} L${g.xb[0] + 7} ${g.bot - 26}" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+    <ellipse cx="110" cy="${g.top}" rx="${(g.xt[1] - g.xt[0]) / 2}" ry="6" fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".85"/>
+    <ellipse cx="110" cy="${g.bot - 4}" rx="${(g.xb[1] - g.xb[0]) / 2 - 6}" ry="5" fill="#fff" fill-opacity=".25"/>`;
+  // 윗면
+  let surfY = yTop;
+  if (fh > 0 && liqVol) {
+    const topK = layers[layers.length - 1].k, tc = topK === 'shot' ? '#b9793a' : mix(ING[topK].color, '#ffffff', .22);
+    o += `<ellipse cx="110" cy="${yTop}" rx="${(xr(yTop) - xl(yTop)) / 2 - 1}" ry="5.5" fill="${tc}" stroke="#fff" stroke-opacity=".4"/>`;
+    if (topK === 'foam') o += `<g fill="#fff" opacity=".8"><circle cx="90" cy="${yTop}" r="2.5"/><circle cx="122" cy="${yTop + 1}" r="3"/><circle cx="106" cy="${yTop - 1}" r="2"/></g>`;
+  }
+  // 휘핑
+  if (ing.whip) {
+    const tiers = Math.min(4, 1 + 2 * ing.whip), w = (xr(yTop) - xl(yTop)) / 2;
+    for (let i = 0; i < tiers; i++) {
+      const cy = yTop - 5 - i * 13, rx = Math.max(10, w - 6 - i * (w / (tiers + 1)));
+      o += `<ellipse cx="110" cy="${cy}" rx="${rx}" ry="13" fill="url(#whg)" stroke="#dccfb4" stroke-width="2"/>`;
+    }
+    const ty = yTop - 5 - (tiers - 1) * 13;
+    o += `<path d="M104 ${ty - 8} Q110 ${ty - 30} 118 ${ty - 12} Q112 ${ty - 10} 104 ${ty - 8}Z" fill="#fff" stroke="#dccfb4" stroke-width="2"/>`;
+    surfY = ty - 8;
+  }
+  // 드리즐
+  ['cdriz', 'chdriz'].forEach(k => {
+    if (!ing[k]) return;
+    const w = (xr(yTop) - xl(yTop)) / 2 - 12, base = ing.whip ? surfY + 6 : yTop;
+    for (let j = 0; j < ing[k]; j++) {
+      let d = `M${110 - w} ${base - 2 + j * 5}`;
+      for (let i = 1; i <= 8; i++) d += ` L${(110 - w + (2 * w) * i / 8).toFixed(1)} ${(base + (i % 2 ? 4 : -4) + j * 5 - (ing.whip ? 6 : 0)).toFixed(1)}`;
+      o += `<path d="${d}" fill="none" stroke="${ING[k].color}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+  });
+  // 시나몬
+  if (ing.cinn) {
+    const w = (xr(yTop) - xl(yTop)) / 2 - 10;
+    for (let i = 0; i < 16; i++) o += `<circle cx="${(110 + (seeded(i, 7) - .5) * 2 * w).toFixed(1)}" cy="${(yTop + (seeded(i, 8) - .5) * 7).toFixed(1)}" r="${(1.3 + seeded(i, 9) * 1.4).toFixed(1)}" fill="${i % 2 ? '#9a5a2b' : '#c2803c'}"/>`;
+  }
+  return o;
+}
+
+/* ═══════════ 손님 그리기 ═══════════ */
+const SKIN = ['#ffd9b8', '#f6c299', '#e0a574', '#c98a5a', '#9c6540', '#fbe3cf'];
+const HAIR = ['#2b1d14', '#4a2c17', '#8a5a2b', '#d9a441', '#c9c9c9', '#7a2d2d', '#1f2a44', '#e8c4a0'];
+const SHIRT = ['#e0553d', '#3f8fd6', '#4e9a52', '#f2b134', '#9b59b6', '#e87fa5', '#2f3e57', '#f5f0e6', '#2fa39a'];
+function newLook() {
+  return { skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: Math.floor(rnd(0, 8)), acc: pick(['none', 'none', 'glasses', 'beard', 'phones', 'scarf']), cap: pick(SHIRT), pat: Math.floor(rnd(0, 3)) };
+}
+function custSVG(L, mood) {
+  const h = L.hair, sk = L.skin, dk = mix(sk, '#000000', .25);
+  let back = '', front = '', top = '';
+  switch (L.style) {
+    case 0: front = `<path d="M34 58 Q32 22 70 20 Q108 22 106 58 Q96 40 70 40 Q46 40 34 58Z" fill="${h}"/>`; break;
+    case 1: back = `<path d="M30 60 Q28 18 70 16 Q112 18 110 60 V94 H30Z" fill="${h}"/>`; front = `<path d="M36 56 Q40 26 70 26 Q100 26 104 56 Q90 42 70 44 Q50 42 36 56Z" fill="${h}"/>`; break;
+    case 2: back = `<circle cx="70" cy="14" r="14" fill="${h}"/>`; front = `<path d="M34 58 Q32 24 70 22 Q108 24 106 58 Q92 40 70 40 Q48 40 34 58Z" fill="${h}"/>`; break;
+    case 3: front = `<path d="M34 54 Q34 18 70 18 Q106 18 106 54Z" fill="${L.cap}"/><path d="M34 52 Q70 44 108 52 L128 58 Q108 62 100 56 H40Z" fill="${mix(L.cap, '#000', .2)}"/><circle cx="70" cy="18" r="4" fill="${mix(L.cap, '#000', .25)}"/>`; break;
+    case 4: back = `<g fill="${h}"><circle cx="38" cy="40" r="15"/><circle cx="52" cy="26" r="17"/><circle cx="72" cy="22" r="17"/><circle cx="90" cy="28" r="16"/><circle cx="102" cy="42" r="15"/></g>`; break;
+    case 5: front = `<path d="M38 44 Q70 36 102 44" stroke="${h}" stroke-width="0" fill="none"/>`; break;
+    case 6: front = `<path d="M33 50 Q34 14 70 14 Q106 14 107 50Z" fill="${L.cap}"/><rect x="31" y="44" width="78" height="12" rx="6" fill="${mix(L.cap, '#fff', .25)}"/><circle cx="70" cy="11" r="6" fill="${mix(L.cap, '#fff', .35)}"/>`; break;
+    case 7: back = `<path d="M30 56 Q28 16 70 14 Q112 16 110 56 V108 Q70 120 30 108Z" fill="${h}"/>`; front = `<path d="M36 52 Q40 24 70 24 Q100 24 104 52 Q86 36 70 40 Q54 36 36 52Z" fill="${h}"/>`; break;
+  }
+  const hasHair = ![3, 6].includes(L.style);
+  const brow = hasHair ? h : dk;
+  let eyes, mouth, extra = '';
+  switch (mood) {
+    case 'joy': eyes = `<path d="M48 62 Q55 52 62 62 M78 62 Q85 52 92 62" stroke="#2a1a10" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+      mouth = `<path d="M54 78 Q70 98 86 78Z" fill="#8a2f2f" stroke="#2a1a10" stroke-width="2.5" stroke-linejoin="round"/><path d="M62 88 Q70 82 78 88 Q70 94 62 88Z" fill="#e8737b"/>`; break;
+    case 'happy': eyes = `<circle cx="55" cy="62" r="4.2" fill="#2a1a10"/><circle cx="85" cy="62" r="4.2" fill="#2a1a10"/><circle cx="56.5" cy="60.5" r="1.4" fill="#fff"/><circle cx="86.5" cy="60.5" r="1.4" fill="#fff"/>`;
+      mouth = `<path d="M58 80 Q70 90 82 80" stroke="#2a1a10" stroke-width="3" fill="none" stroke-linecap="round"/>`; break;
+    case 'angry': eyes = `<circle cx="55" cy="64" r="3.8" fill="#2a1a10"/><circle cx="85" cy="64" r="3.8" fill="#2a1a10"/><path d="M44 54 L64 60 M96 54 L76 60" stroke="${brow === sk ? '#2a1a10' : mix(brow, '#000', .4)}" stroke-width="4.5" stroke-linecap="round"/>`;
+      mouth = `<path d="M59 86 Q70 76 81 86" stroke="#2a1a10" stroke-width="3" fill="none" stroke-linecap="round"/>`; extra = `<path d="M100 36 l6 -6 m0 6 l-6 -6" stroke="#e03b2c" stroke-width="3.5" stroke-linecap="round"/><path d="M106 44 q6 0 6 6" stroke="#e03b2c" stroke-width="3" fill="none"/>`; break;
+    case 'sad': eyes = `<circle cx="55" cy="64" r="4" fill="#2a1a10"/><circle cx="85" cy="64" r="4" fill="#2a1a10"/><path d="M46 56 L62 53 M94 56 L78 53" stroke="#2a1a10" stroke-width="3" stroke-linecap="round"/><path d="M52 70 q-3 8 0 10" stroke="#59b3f0" stroke-width="4" stroke-linecap="round" fill="none"/>`;
+      mouth = `<path d="M60 86 Q70 79 80 86" stroke="#2a1a10" stroke-width="3" fill="none" stroke-linecap="round"/>`; break;
+    default: eyes = `<circle cx="55" cy="62" r="4" fill="#2a1a10"/><circle cx="85" cy="62" r="4" fill="#2a1a10"/><circle cx="56.4" cy="60.6" r="1.3" fill="#fff"/><circle cx="86.4" cy="60.6" r="1.3" fill="#fff"/>`;
+      mouth = `<path d="M61 82 H79" stroke="#2a1a10" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  let acc = '';
+  if (L.acc === 'glasses') acc = `<g fill="#ffffff" fill-opacity=".25" stroke="#2a1a10" stroke-width="2.6"><circle cx="55" cy="62" r="11"/><circle cx="85" cy="62" r="11"/></g><path d="M66 62 H74" stroke="#2a1a10" stroke-width="2.6"/>`;
+  if (L.acc === 'beard') acc = `<path d="M38 70 Q40 108 70 110 Q100 108 102 70 Q96 90 70 90 Q44 90 38 70Z" fill="${mix(h, '#000', .1)}"/><path d="M60 86 Q70 82 80 86" stroke="${mix(h, '#000', .1)}" stroke-width="6" fill="none"/>`;
+  if (L.acc === 'phones') acc = `<path d="M32 62 Q32 10 70 10 Q108 10 108 62" fill="none" stroke="#2f2f35" stroke-width="5"/><rect x="24" y="52" width="14" height="24" rx="6" fill="#e0553d" stroke="#2f2f35" stroke-width="3"/><rect x="102" y="52" width="14" height="24" rx="6" fill="#e0553d" stroke="#2f2f35" stroke-width="3"/>`;
+  const scarf = L.acc === 'scarf' ? `<path d="M40 112 Q70 132 100 112 L104 130 Q70 146 36 130Z" fill="#e0553d" stroke="#8a2a1c" stroke-width="2"/><path d="M92 124 l8 26 h-14z" fill="#e0553d" stroke="#8a2a1c" stroke-width="2"/>` : '';
+  let pat = '';
+  if (L.pat === 1) pat = `<g stroke="${mix(L.shirt, '#000', .18)}" stroke-width="5" opacity=".6"><path d="M30 134 H110 M26 146 H114"/></g>`;
+  if (L.pat === 2) pat = `<path d="M70 118 V150" stroke="${mix(L.shirt, '#000', .25)}" stroke-width="3"/><circle cx="60" cy="130" r="2.5" fill="#fff"/><circle cx="80" cy="130" r="2.5" fill="#fff"/>`;
+  return `<svg viewBox="0 0 140 150" xmlns="http://www.w3.org/2000/svg">${back}
+    <path d="M12 150 Q12 118 40 112 Q70 124 100 112 Q128 118 128 150Z" fill="${L.shirt}" stroke="${mix(L.shirt, '#000', .3)}" stroke-width="2.5"/>${pat}
+    <path d="M52 108 H88 V122 Q70 134 52 122Z" fill="${dk}"/><path d="M52 112 Q70 130 88 112 Q70 138 52 112Z" fill="${L.shirt}"/>
+    <rect x="56" y="92" width="28" height="22" rx="8" fill="${dk}"/>
+    <circle cx="32" cy="66" r="8" fill="${sk}"/><circle cx="108" cy="66" r="8" fill="${sk}"/>
+    <ellipse cx="70" cy="64" rx="37" ry="40" fill="${sk}"/>
+    <circle cx="46" cy="76" r="7" fill="#ff7a8a" opacity=".3"/><circle cx="94" cy="76" r="7" fill="#ff7a8a" opacity=".3"/>
+    ${front}${hasHair && L.style !== 5 ? '' : ''}${eyes}
+    <path d="M67 68 Q70 74 73 68" stroke="${dk}" stroke-width="2.5" fill="none" stroke-linecap="round"/>${mouth}${acc}${scarf}${extra}${top}</svg>`;
+}
+
+/* ═══════════ 가게 배경 ═══════════ */
+function buildBG() {
+  const lamps = [300, 800, 1300].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="70" stroke="#2a1a10" stroke-width="3"/><path d="M${x - 34} 108 Q${x} 56 ${x + 34} 108Z" fill="#d8923a" stroke="#6a3c12" stroke-width="3"/>
+    <ellipse cx="${x}" cy="108" rx="34" ry="6" fill="#fff0b0"/><ellipse cx="${x}" cy="240" rx="150" ry="150" fill="url(#glow)"/>`).join('');
+  const jars = [0, 1, 2, 3, 4].map(i => `<rect x="${1080 + i * 42}" y="${112 - (i % 2) * 6}" width="30" height="${40 + (i % 2) * 6}" rx="5" fill="${['#c98a52', '#a8602c', '#d9b890', '#6b3f1d', '#8a5a31'][i]}" stroke="#4a2c17" stroke-width="2"/><rect x="${1078 + i * 42}" y="${106 - (i % 2) * 6}" width="34" height="8" rx="3" fill="#333"/>`).join('');
+  return `<defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2b07a"/><stop offset="1" stop-color="#c98f5a"/></linearGradient>
+    <pattern id="brick" width="80" height="40" patternUnits="userSpaceOnUse"><rect width="80" height="40" fill="#b8683f"/><g fill="#a35a35" stroke="#7a3f22" stroke-width="2"><rect x="1" y="1" width="38" height="18"/><rect x="41" y="1" width="38" height="18"/><rect x="-19" y="21" width="38" height="18"/><rect x="21" y="21" width="38" height="18"/><rect x="61" y="21" width="38" height="18"/></g></pattern>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3f5"/><stop offset="1" stop-color="#ffe9c4"/></linearGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34403a"/><stop offset="1" stop-color="#1f2a25"/></linearGradient>
+  </defs>
+  <rect width="1600" height="480" fill="url(#brick)"/>
+  <rect y="290" width="1600" height="190" fill="#5a3a22"/><rect y="290" width="1600" height="190" fill="url(#wall)" opacity="0"/>
+  <g fill="#6e4628" stroke="#3f2612" stroke-width="3"><rect x="0" y="290" width="1600" height="12" fill="#a8723f"/>${Array.from({ length: 16 }, (_, i) => `<rect x="${i * 100 + 6}" y="312" width="88" height="170" rx="4"/>`).join('')}</g>
+  <g><rect x="20" y="70" width="330" height="200" rx="10" fill="#3a2414"/><rect x="34" y="84" width="302" height="172" fill="url(#sky)"/>
+    <g fill="#9bb0c4"><rect x="50" y="170" width="40" height="86"/><rect x="100" y="140" width="50" height="116"/><rect x="170" y="180" width="36" height="76"/></g>
+    <g fill="#7f98ae"><rect x="230" y="150" width="46" height="106"/><rect x="284" y="190" width="40" height="66"/></g>
+    <g fill="#ffe28a" opacity=".85"><rect x="108" y="152" width="8" height="10"/><rect x="126" y="152" width="8" height="10"/><rect x="238" y="162" width="8" height="10"/><rect x="256" y="162" width="8" height="10"/></g>
+    <circle cx="280" cy="116" r="22" fill="#fff6c8"/><ellipse cx="120" cy="112" rx="36" ry="12" fill="#fff" opacity=".85"/><ellipse cx="150" cy="104" rx="26" ry="10" fill="#fff" opacity=".85"/>
+    <rect x="183" y="84" width="6" height="172" fill="#3a2414"/><rect x="34" y="166" width="302" height="6" fill="#3a2414"/>
+    <path d="M34 84 H336 L300 256 H34Z" fill="#fff" opacity=".12"/>
+    <rect x="12" y="262" width="346" height="14" rx="4" fill="#6e4628" stroke="#3a2414" stroke-width="2"/></g>
+  <g><rect x="440" y="56" width="320" height="188" rx="8" fill="#a8723f" stroke="#4a2c17" stroke-width="5"/><rect x="452" y="68" width="296" height="164" fill="url(#board)"/>
+    <text x="600" y="106" text-anchor="middle" font-family="Gaegu,cursive" font-size="34" fill="#fff6d6">Today's Menu</text><path d="M500 116 H700" stroke="#fff6d6" stroke-width="2" stroke-dasharray="5 4"/>
+    <g font-family="Gaegu,cursive" font-size="25" fill="#f8e7b0"><text x="480" y="150">Americano ····· 3,200</text><text x="480" y="180">Cafe Latte ····· 4,000</text><text x="480" y="210">Cappuccino ···· 4,200</text></g>
+    <path d="M720 78 q10 6 0 14" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></g>
+  <g><circle cx="900" cy="130" r="48" fill="#f7f1e3" stroke="#4a2c17" stroke-width="7"/><circle cx="900" cy="130" r="40" fill="none" stroke="#c8b99a" stroke-width="2"/>
+    ${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<line x1="${900 + Math.sin(a) * 34}" y1="${130 - Math.cos(a) * 34}" x2="${900 + Math.sin(a) * 39}" y2="${130 - Math.cos(a) * 39}" stroke="#4a2c17" stroke-width="3"/>`; }).join('')}
+    <line id="hHand" x1="900" y1="130" x2="900" y2="104" stroke="#2a1a10" stroke-width="5" stroke-linecap="round"/><line id="mHand" x1="900" y1="130" x2="900" y2="96" stroke="#d6483a" stroke-width="3" stroke-linecap="round"/><circle cx="900" cy="130" r="5" fill="#2a1a10"/></g>
+  <g><rect x="1060" y="160" width="250" height="10" fill="#6e4628" stroke="#3a2414" stroke-width="2"/>${jars}<rect x="1056" y="156" width="258" height="6" fill="#a8723f"/>
+    <rect x="1060" y="76" width="250" height="10" fill="#6e4628" stroke="#3a2414" stroke-width="2"/>
+    <g><path d="M1100 76 h40 l-4 -26 h-32z" fill="#f2efe6" stroke="#8a97a8" stroke-width="2"/><path d="M1120 50 q-20 -30 -4 -42 q16 12 4 42 M1120 50 q22 -26 36 -18 q-8 18 -36 18" fill="#4e9a52" stroke="#2f6a34" stroke-width="2"/></g>
+    <g><rect x="1180" y="40" width="44" height="36" rx="5" fill="#e0553d" stroke="#8a2a1c" stroke-width="2"/><rect x="1230" y="52" width="38" height="24" rx="4" fill="#3f8fd6" stroke="#2a5a96" stroke-width="2"/></g></g>
+  <g><rect x="1370" y="110" width="190" height="86" rx="12" fill="#1a1020" stroke="#4a2c17" stroke-width="5"/><text x="1465" y="166" text-anchor="middle" font-family="Jua,sans-serif" font-size="46" fill="#ff5f8f" stroke="#ff9fbd" stroke-width="1" style="filter:drop-shadow(0 0 8px #ff3d7a)">OPEN</text></g>
+  <g><path d="M1500 300 q-34 -60 -4 -108 q40 40 4 108Z" fill="#4e9a52" stroke="#2f6a34" stroke-width="3"/><path d="M1500 300 q40 -50 66 -44 q-10 44 -66 44Z" fill="#5fae62" stroke="#2f6a34" stroke-width="3"/><path d="M1480 300 h50 l-6 40 h-38z" fill="#c9683a" stroke="#7a3a1a" stroke-width="3"/></g>
+  ${lamps}`;
+}
+
+/* ═══════════ 게임 상태 ═══════════ */
+const G = { phase: 'title', custs: [], sel: null, spawned: 0, target: 0, spawnT: 0, cup: { type: null, ing: {} }, paused: false, lock: false, uid: 0,
+  st: { served: 0, lost: 0, sales: 0, tips: 0, stars: 0 }, busy: {} };
+const SLOTS = [18, 50, 82];
+const STAR_PAY = [0, .1, .4, .7, .9, 1];
+const stat = () => ({ patMul: 1 + .15 * S.upg.seat, priceMul: 1 + .1 * S.upg.sign, speed: 1 - .22 * S.upg.machine });
+
+/* ═══════════ 주문 만들기 ═══════════ */
+function makeOrder() {
+  const pool = RECIPES.filter(r => hasPack(r.pack));
+  let r = pick(pool);
+  // 신메뉴를 조금 더 자주
+  if (Math.random() < .35) r = pool[Math.max(0, pool.length - 1 - Math.floor(Math.random() * 4))];
+  const ing = Object.assign({}, r.ing), mods = []; let price = r.price;
+  const nm = S.day < 2 ? 0 : (Math.random() < .35 + S.day * .04 ? (S.day >= 6 && Math.random() < .4 ? 2 : 1) : 0);
+  for (let i = 0; i < nm; i++) {
+    const m = pick(MODS), test = Object.assign({}, ing);
+    if (mods.includes(m.t) || !m.ok({ cup: r.cup, ing }, has)) continue;
+    m.fn(test); if (volOf(test) > CAP + 1e-6) continue;
+    if (Object.keys(test).length === 0) continue;
+    m.fn(ing); mods.push(m.t); price += m.add;
+  }
+  const line = mods.length ? `${r.n}요. ${mods.join(', ')}!` : pick([`${r.n} 한 잔 주세요!`, `${r.n} 부탁드려요~`, `저는 ${r.n}요!`, `${r.n} 하나 주세요.`]);
+  return { r, ing, cup: r.cup, mods, price, line };
+}
+
+/* ═══════════ 손님 ═══════════ */
+function spawnCust() {
+  const free = SLOTS.findIndex((_, i) => !G.custs.some(c => c.slot === i));
+  if (free < 0) return;
+  const look = newLook(), order = makeOrder();
+  const max = Math.max(38, 80 - S.day * 2.2) * stat().patMul * rnd(.9, 1.1);
+  const c = { id: ++G.uid, slot: free, look, order, pat: max, max, state: 'wait', delay: .9, mood: 'happy' };
+  const el = document.createElement('div'); el.className = 'cust in'; el.style.left = SLOTS[free] + '%';
+  el.innerHTML = `<div class="bubble"></div><div class="arrow">▼</div><div class="fig"></div>`;
+  c.el = el; c.fig = el.querySelector('.fig'); c.bub = el.querySelector('.bubble');
+  el.addEventListener('pointerdown', () => select(c.id));
+  $('#custLayer').appendChild(el);
+  G.custs.push(c); G.spawned++;
+  paintCust(c); renderBubble(c);
+  if (G.sel === null) select(c.id);
+  SND.bell(); updateHUD();
+}
+function paintCust(c) { c.fig.innerHTML = custSVG(c.look, c.mood); }
+function renderBubble(c) {
+  const o = c.order, hint = S.day <= 3;
+  c.bub.innerHTML = `<div class="nm">${o.cup === 'hot' ? '<span class="tag hot">HOT</span>' : '<span class="tag ice">ICE</span>'} <b>${o.r.n}</b></div>
+    ${o.mods.length ? `<div class="mod">▸ ${o.mods.join(' · ')}</div>` : ''}${hint ? chipsHTML({ ing: o.ing }) : ''}<div class="pbar"><i></i></div>`;
+  c.bar = c.bub.querySelector('.pbar i');
+}
+function select(id) { G.sel = id; G.custs.forEach(c => c.el.classList.toggle('sel', c.id === id)); updateServeBtn(); }
+function selCust() { return G.custs.find(c => c.id === G.sel && c.state === 'wait'); }
+function updateServeBtn() { const c = selCust(); $('#bServe').textContent = c ? '서빙 ▶' : '손님 선택'; }
+function leave(c, delay = 1400) {
+  c.state = 'out';
+  setTimeout(() => {
+    c.el.classList.add('out');
+    setTimeout(() => {
+      c.el.remove(); G.custs = G.custs.filter(x => x !== c);
+      if (G.sel === c.id) { const n = G.custs.find(x => x.state === 'wait'); G.sel = null; if (n) select(n.id); else updateServeBtn(); }
+      updateHUD(); checkEnd();
+    }, 800);
+  }, delay);
+}
+
+/* ═══════════ 컵 / 재료 ═══════════ */
+function renderCup() {
+  const cup = G.cup;
+  $('#cupSvg').innerHTML = cupSVG(cup);
+  $('#steam').classList.toggle('on', cup.type === 'hot' && volOf(cup.ing) > 0);
+  document.querySelectorAll('.btn[data-cup]').forEach(b => b.classList.toggle('sel', b.dataset.cup === cup.type));
+  document.querySelectorAll('.ing').forEach(b => {
+    const n = cup.ing[b.dataset.k] || 0, cn = b.querySelector('.cnt');
+    cn.textContent = n; cn.classList.toggle('on', n > 0);
+  });
+}
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1400); }
+function shake() { const e = $('#cupStage'); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); SND.err(); }
+const STREAM = { shot: ['#2a1409', 6], water: ['#8a5a36', 7], steamed: ['#f2dfc0', 8], cold: ['#f8f1e4', 8], foam: ['#fffaf0', 16], ice: ['repeating-linear-gradient(#e6f6ff 0 12px,#8fc6ea 12px 14px,#0000 14px 20px)', 20],
+  vanilla: ['#ecd08b', 4], caramel: ['#c47a2a', 4], choco: ['#4a2515', 4], matcha: ['repeating-linear-gradient(#6f9c3d 0 4px,#0000 4px 8px)', 8], cinn: ['repeating-linear-gradient(#9a5a2b 0 3px,#0000 3px 9px)', 10],
+  whip: ['#fffdf5', 20], cdriz: ['#d9822b', 3], chdriz: ['#3a1a0c', 3] };
+function streamFx(k) {
+  const [bg, w] = STREAM[k], s = document.createElement('div'); s.className = 'stream';
+  const g = G.cup.type && CUPS[G.cup.type], y = g ? Math.max(18, (g.top - 16) / 280 * 100) : 40;
+  s.style.cssText = `--bg:${bg};--w:${w}px;--h:${y + 8}%`; s.style.background = bg;
+  $('#streams').appendChild(s); setTimeout(() => s.remove(), 460);
+}
+function chooseCup(t) {
+  if (G.lock) return;
+  if (G.cup.type && G.cup.type !== t && volOf(G.cup.ing) > 0) { toast('먼저 컵을 비워주세요'); shake(); return; }
+  G.cup = { type: t, ing: G.cup.ing }; if (!G.cup.type) G.cup.ing = {};
+  renderCup(); SND.pour();
+}
+function addIng(k) {
+  if (G.lock || G.paused || G.phase !== 'play') return;
+  const d = ING[k];
+  if (!hasPack(d.pack)) { toast(`🔒 상점에서 "${PACKS[d.pack].n}"를 구매하세요`); SND.err(); return; }
+  if (!G.cup.type) { toast('먼저 컵을 골라주세요'); SND.err(); return; }
+  if (volOf(G.cup.ing) + d.vol > CAP + 1e-6) { toast('컵이 가득 찼어요!'); shake(); return; }
+  if (d.time) {
+    if (G.busy[k]) return;
+    const t = d.time * stat().speed, cup = G.cup, btn = document.querySelector(`.ing[data-k="${k}"]`), bar = btn.querySelector('.prog b');
+    G.busy[k] = { t: 0, dur: t, cup, btn, bar }; btn.classList.add('busy'); SND.pour();
+    return;
+  }
+  commit(k, G.cup);
+}
+function commit(k, cup) {
+  if (cup !== G.cup) return;
+  if (volOf(cup.ing) + ING[k].vol > CAP + 1e-6) { toast('컵이 가득 찼어요!'); shake(); return; }
+  cup.ing[k] = (cup.ing[k] || 0) + 1;
+  streamFx(k); SND.pour(); renderCup();
+}
+function trash() {
+  if (G.lock) return;
+  G.cup = { type: null, ing: {} }; Object.values(G.busy).forEach(b => b.btn.classList.remove('busy')); G.busy = {}; renderCup(); SND.err();
+}
+
+/* ═══════════ 채점 / 서빙 ═══════════ */
+function grade(order, cup) {
+  let diff = 0; const keys = new Set([...Object.keys(order.ing), ...Object.keys(cup.ing)]);
+  keys.forEach(k => { diff += Math.abs((cup.ing[k] || 0) - (order.ing[k] || 0)); });
+  if (!volOf(cup.ing) && !Object.keys(cup.ing).length) return { stars: 0, diff };
+  let stars = diff === 0 ? 5 : diff === 1 ? 4 : diff === 2 ? 3 : diff <= 4 ? 2 : 1;
+  if (cup.type !== order.cup) stars = Math.min(stars, 2);
+  return { stars, diff };
+}
+const REACT = [['빈 컵이잖아요!!', 'sad'], ['이걸 마시라고요…?!', 'angry'], ['이게 아닌데요…', 'sad'], ['음… 괜찮네요.', 'neutral'], ['맛있어요!', 'happy'], ['완벽해요! 단골 할게요 ☕', 'joy']];
+function serve() {
+  if (G.lock || G.paused || G.phase !== 'play') return;
+  const c = selCust(); if (!c) { toast('서빙할 손님을 눌러 선택하세요'); SND.err(); return; }
+  if (!G.cup.type) { toast('만든 음료가 없어요!'); SND.err(); return; }
+  const g = grade(c.order, G.cup), sm = stat();
+  const base = c.order.price * sm.priceMul, pay = base * STAR_PAY[g.stars];
+  const pf = clamp(c.pat / c.max, 0, 1), tip = g.stars >= 4 ? base * .35 * pf * (.7 + .12 * S.rep) : 0;
+  const total = Math.round((pay + tip) / 10) * 10;
+  S.money += total; G.st.served++; G.st.sales += Math.round(pay / 10) * 10; G.st.tips += total - Math.round(pay / 10) * 10; G.st.stars += g.stars;
+  S.rep = clamp(S.rep + (g.stars - 3) * .12, .5, 5);
+  const [tx, mood] = REACT[g.stars]; c.mood = mood; paintCust(c);
+  c.bub.innerHTML = `<div class="react"><span class="st">${'★'.repeat(g.stars)}${'☆'.repeat(5 - g.stars)}</span><br>${tx}<br><b style="color:#a14a12">${total ? '+' + fmt(total) : '0원'}</b>${tip > 0 ? `<br><small>(팁 ${fmt(Math.round(tip / 10) * 10)} 포함)</small>` : ''}</div>`;
+  g.stars === 5 ? SND.fan() : g.stars >= 3 ? SND.coin() : SND.mad();
+  G.lock = true; $('#cupStage').classList.add('serveAnim');
+  setTimeout(() => { $('#cupStage').classList.remove('serveAnim'); G.cup = { type: null, ing: {} }; G.busy = {}; document.querySelectorAll('.ing.busy').forEach(b => b.classList.remove('busy')); G.lock = false; renderCup(); }, 480);
+  leave(c); G.sel = null; const n = G.custs.find(x => x.state === 'wait'); if (n) select(n.id); else updateServeBtn();
+  updateHUD();
+}
+function floatTxt(c, t) {
+  const f = document.createElement('div'); f.className = 'float'; f.textContent = t;
+  f.style.left = SLOTS[c.slot] + '%'; f.style.top = '38%'; $('#floaters').appendChild(f); setTimeout(() => f.remove(), 1500);
+}
+
+/* ═══════════ HUD / 루프 ═══════════ */
+function updateHUD() {
+  $('#hDay').textContent = S.day; $('#hMoney').textContent = fmt(S.money);
+  $('#hRep').style.setProperty('--p', (S.rep / 5 * 100) + '%');
+  $('#hLeft').textContent = Math.max(0, G.target - G.spawned) + G.custs.filter(c => c.state === 'wait').length;
+}
+function setClock() {
+  const f = G.target ? clamp(G.spawned / G.target, 0, 1) : 0, hr = 9 + f * 9, h = hr % 12, m = (hr % 1) * 60;
+  const set = (id, deg, len) => { const e = document.getElementById(id); if (e) { const a = deg * Math.PI / 180; e.setAttribute('x2', 900 + Math.sin(a) * len); e.setAttribute('y2', 130 - Math.cos(a) * len); } };
+  set('hHand', h * 30 + m * .5, 26); set('mHand', m * 6, 34);
+}
+let last = 0;
+function loop(ts) {
+  const dt = Math.min(.1, (ts - last) / 1000 || 0); last = ts;
+  if (G.phase === 'play' && !G.paused) {
+    // 타이머 재료
+    for (const k in G.busy) {
+      const b = G.busy[k]; b.t += dt; b.bar.style.width = Math.min(100, b.t / b.dur * 100) + '%';
+      if (b.t >= b.dur) { delete G.busy[k]; b.btn.classList.remove('busy'); b.bar.style.width = '0'; commit(k, b.cup); }
+    }
+    // 손님 인내심
+    G.custs.forEach(c => {
+      if (c.state !== 'wait') return;
+      if (c.delay > 0) { c.delay -= dt; return; }
+      c.pat -= dt; const f = clamp(c.pat / c.max, 0, 1);
+      c.bar.style.width = (f * 100) + '%'; c.bar.style.background = f > .55 ? '#4e9a52' : f > .28 ? '#f0a500' : '#d6483a';
+      const m = f > .5 ? 'happy' : f > .25 ? 'neutral' : 'angry';
+      if (m !== c.mood) { c.mood = m; paintCust(c); }
+      if (c.pat <= 0) {
+        c.mood = 'angry'; paintCust(c); G.st.lost++; S.rep = clamp(S.rep - .35, .5, 5); SND.mad();
+        c.bub.innerHTML = `<div class="react">😡 너무 늦어요!<br>그냥 갈게요!</div>`; floatTxt(c, '💢');
+        leave(c, 900); if (G.sel === c.id) { G.sel = null; const n = G.custs.find(x => x.state === 'wait'); if (n) select(n.id); else updateServeBtn(); }
+        updateHUD();
+      }
+    });
+    // 손님 등장
+    if (G.spawned < G.target) {
+      G.spawnT -= dt;
+      if (G.spawnT <= 0 && G.custs.length < 3) { spawnCust(); G.spawnT = rnd(5, 11) / (.8 + S.rep * .08) * (G.custs.length ? 1 : .5); setClock(); }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ═══════════ 하루 진행 ═══════════ */
+function renderShelves() {
+  $('#shelves').innerHTML = GROUPS.map(([gk, label]) => `<div class="shelf"><span class="cap">${label}</span>${Object.keys(ING).filter(k => ING[k].grp === gk).map(k =>
+    `<button class="ing${hasPack(ING[k].pack) ? '' : ' locked'}" data-k="${k}" title="${ING[k].n}"><span class="ico">${icon(k)}</span><span class="lb">${ING[k].n}</span><i class="cnt"></i><span class="prog"><b></b></span></button>`).join('')}</div>`).join('');
+  document.querySelectorAll('.ing').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); addIng(b.dataset.k); }));
+}
+function banner(t, cb) { $('#bannerTx').textContent = t; const b = $('#banner'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); setTimeout(() => { b.classList.remove('on'); cb && cb(); }, 1800); }
+function startDay() {
+  document.querySelectorAll('.ov').forEach(o => o.classList.remove('on'));
+  $('#custLayer').innerHTML = ''; $('#floaters').innerHTML = '';
+  G.custs = []; G.sel = null; G.spawned = 0; G.target = Math.min(20, 4 + S.day * 2); G.spawnT = 1.2; G.busy = {};
+  G.cup = { type: null, ing: {} }; G.lock = false; G.st = { served: 0, lost: 0, sales: 0, tips: 0, stars: 0 };
+  G.phase = 'intro'; renderShelves(); renderCup(); updateHUD(); setClock(); updateServeBtn();
+  banner(`DAY ${S.day} · 영업 시작!`, () => { G.phase = 'play'; });
+}
+function checkEnd() { if (G.phase === 'play' && G.spawned >= G.target && G.custs.length === 0) endDay(); }
+function endDay() {
+  G.phase = 'end'; const st = G.st, avg = st.served ? st.stars / st.served : 0;
+  const score = st.served ? avg * (st.served / (st.served + st.lost)) : 0;
+  const gr = score >= 4.5 ? 'S' : score >= 3.8 ? 'A' : score >= 3 ? 'B' : score >= 2 ? 'C' : 'D';
+  S.best = Math.max(S.best, S.day); S.day++; save();
+  $('#endTitle').textContent = `DAY ${S.day - 1} 마감!`; $('#endGrade').textContent = gr;
+  $('#endStats').innerHTML = [['서빙한 손님', st.served + '명'], ['놓친 손님', st.lost + '명'], ['평균 별점', '★ ' + avg.toFixed(1)], ['음료 매출', fmt(st.sales)], ['팁', fmt(st.tips)]]
+    .map(([a, b]) => `<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('');
+  renderShop(); $('#endOv').classList.add('on');
+}
+function renderShop() {
+  $('#endMoney').textContent = fmt(S.money);
+  let h = '';
+  Object.entries(PACKS).forEach(([k, p]) => {
+    const own = S.packs.includes(k);
+    h += `<div class="shopitem${own ? ' done' : ''}"><span class="ic">${p.ic}</span><span class="tx"><b>${p.n}</b><br><small>${p.d}</small></span>${own ? '<span>✔ 보유</span>' : `<button data-pack="${k}" ${S.money < p.price ? 'disabled' : ''}>${fmt(p.price)}</button>`}</div>`;
+  });
+  Object.entries(UPG).forEach(([k, u]) => {
+    const lv = S.upg[k], max = lv >= u.cost.length;
+    h += `<div class="shopitem${max ? ' done' : ''}"><span class="ic">${u.ic}</span><span class="tx"><b>${u.n}</b> <span class="lv">${'★'.repeat(lv)}${'☆'.repeat(u.cost.length - lv)}</span><br><small>${u.d}</small></span>${max ? '<span>MAX</span>' : `<button data-upg="${k}" ${S.money < u.cost[lv] ? 'disabled' : ''}>${fmt(u.cost[lv])}</button>`}</div>`;
+  });
+  $('#shopList').innerHTML = h;
+  document.querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { const k = b.dataset.pack; if (S.money >= PACKS[k].price) { S.money -= PACKS[k].price; S.packs.push(k); save(); SND.coin(); renderShop(); } });
+  document.querySelectorAll('[data-upg]').forEach(b => b.onclick = () => { const k = b.dataset.upg, c = UPG[k].cost[S.upg[k]]; if (S.money >= c) { S.money -= c; S.upg[k]++; save(); SND.coin(); renderShop(); } });
+}
+function openBook() {
+  G.paused = true;
+  $('#bookList').innerHTML = RECIPES.filter(r => hasPack(r.pack)).map(r => `<div class="rcp"><span class="rn">${r.cup === 'hot' ? '<span class="tag hot">HOT</span>' : '<span class="tag ice">ICE</span>'} ${r.n}</span>
+    <span class="rc">${Object.entries(r.ing).map(([k, n]) => `<span class="chip">${chipTx(k, n)}</span>`).join('')}</span><span class="rp">${fmt(r.price)}</span></div>`).join('')
+    + `<p style="font-size:12px;color:#7a6448;margin:8px 0 0">컵 용량은 한계가 있어요. 재료는 순서에 상관없이 개수만 맞으면 돼요.</p>`;
+  $('#bookOv').classList.add('on');
+}
+
+/* ═══════════ 이벤트 ═══════════ */
+document.querySelectorAll('.btn[data-cup]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (G.phase === 'play') chooseCup(b.dataset.cup); }));
+$('#bTrash').addEventListener('pointerdown', e => { e.preventDefault(); if (G.phase === 'play') trash(); });
+$('#bServe').addEventListener('pointerdown', e => { e.preventDefault(); serve(); });
+$('#bBook').onclick = () => { if (G.phase === 'play' || G.phase === 'intro') openBook(); };
+$('#bBookClose').onclick = () => { $('#bookOv').classList.remove('on'); G.paused = false; };
+$('#bMute').onclick = () => { muted = !muted; $('#bMute').textContent = muted ? '🔇' : '🔊'; try { localStorage.setItem(KEY + '_mute', muted ? '1' : '0'); } catch (e) {} };
+$('#bNext').onclick = () => startDay();
+$('#bNew').onclick = () => { if (localStorage.getItem(KEY) && !confirm('저장된 진행이 사라집니다. 새로 시작할까요?')) return; S = fresh(); save(); startDay(); };
+$('#bCont').onclick = () => startDay();
+document.addEventListener('keydown', e => {
+  if (G.phase !== 'play') return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); serve(); }
+  if (e.key === '1') chooseCup('hot'); if (e.key === '2') chooseCup('ice');
+  if (e.key === 'Backspace') trash();
+});
+
+/* ═══════════ 시작 ═══════════ */
+$('#bg').innerHTML = buildBG();
+$('#bMute').textContent = muted ? '🔇' : '🔊';
+if (localStorage.getItem(KEY) && S.day > 1) { $('#bCont').style.display = 'block'; $('#bCont').textContent = `이어하기 (DAY ${S.day})`; }
+renderShelves(); renderCup(); updateHUD();
+requestAnimationFrame(loop);
+window.__G = G; window.__S = S;
+</script>
+</body>
+</html>
