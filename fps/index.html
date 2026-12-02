@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPS - 좀비 소탕</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #fff; }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+  .home-btn { position: fixed; right: 12px; bottom: 12px; z-index: 9999; padding: 8px 14px; border-radius: 999px;
+    background: #000a; color: #fff; font: 700 14px/1 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    text-decoration: none; border: 1px solid #fff6; }
+  .home-btn:active { transform: translateY(2px); }
+  #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #000c; text-align: center; z-index: 10; cursor: pointer; }
+  #overlay h1 { font-size: 48px; margin: 0 0 12px; color: #e33; text-shadow: 0 0 20px #f00; }
+  #overlay p { line-height: 1.7; color: #ccc; }
+  #overlay .go { margin-top: 18px; padding: 12px 28px; background: #c22; border-radius: 8px; font-weight: 700; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<a class="home-btn" href="../">🏠 메인 메뉴</a>
+<canvas id="c"></canvas>
+<div id="overlay">
+  <h1 id="title">좀비 소탕</h1>
+  <p id="msg">WASD 이동 · 마우스 시점 · 클릭 발사 · R 재장전 · Shift 달리기<br>좀비를 전부 처치하면 다음 웨이브!</p>
+  <div class="go" id="goBtn">클릭해서 시작</div>
+</div>
+<script>
+const cv = document.getElementById('c');
+const W = 480, H = 270;
+cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+
+// 맵 (1=벽, 2=붉은 벽, 3=푸른 벽)
+const MAP = [
+ "1111111111111111",
+ "1000000000000001",
+ "1011100000111001",
+ "1010000220000101",
+ "1010000000000101",
+ "1000011000110001",
+ "1000010000010001",
+ "1200010330010021",
+ "1000010000010001",
+ "1000011000110001",
+ "1010000000000101",
+ "1010000220000101",
+ "1011100000111001",
+ "1000000000000001",
+ "1000000000000001",
+ "1111111111111111",
+].map(r => r.split('').map(Number));
+const MW = 16, MH = 16;
+const solid = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH || MAP[y | 0][x | 0] > 0;
+
+const P = { x: 1.5, y: 1.5, a: 0.5, hp: 100, ammo: 12, mag: 12, reload: 0, shotCd: 0, flash: 0, hurt: 0, bob: 0 };
+let enemies = [], wave = 0, kills = 0, running = false, over = false;
+const keys = {};
+let mouseDX = 0;
+
+function spawnWave() {
+  wave++;
+  const n = 3 + wave * 2;
+  for (let i = 0; i < n; i++) {
+    let x, y;
+    do { x = 1 + Math.random() * 14; y = 1 + Math.random() * 14; }
+    while (solid(x, y) || Math.hypot(x - P.x, y - P.y) < 6);
+    enemies.push({ x, y, hp: 2 + (wave > 3 ? 1 : 0), speed: 0.9 + Math.random() * 0.5 + wave * 0.08, cd: 0, hit: 0, dead: 0 });
+  }
+  P.ammo = P.mag = 12 + 0;
+}
+
+function start() {
+  Object.assign(P, { x: 1.5, y: 1.5, a: 0.5, hp: 100, ammo: 12, reload: 0, shotCd: 0, hurt: 0 });
+  enemies = []; wave = 0; kills = 0; over = false;
+  spawnWave();
+}
+
+const ov = document.getElementById('overlay');
+ov.addEventListener('click', () => {
+  if (over || wave === 0) start();
+  cv.requestPointerLock();
+});
+document.addEventListener('pointerlockchange', () => {
+  running = document.pointerLockElement === cv;
+  ov.classList.toggle('hidden', running);
+  if (!running && !over) {
+    document.getElementById('title').textContent = '일시정지';
+    document.getElementById('goBtn').textContent = '클릭해서 계속';
+  }
+});
+document.addEventListener('mousemove', e => { if (running) mouseDX += e.movementX; });
+document.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyR') reload(); });
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+cv.addEventListener('mousedown', () => { if (running) keys.Fire = true; });
+document.addEventListener('mouseup', () => { keys.Fire = false; });
+
+function reload() { if (P.reload <= 0 && P.ammo < P.mag) P.reload = 1.2; }
+
+// 레이캐스팅
+const zbuf = new Float32Array(W);
+const FOV = Math.PI / 3;
+function cast(ang) {
+  const dx = Math.cos(ang), dy = Math.sin(ang);
+  let mx = P.x | 0, my = P.y | 0;
+  const ddx = Math.abs(1 / dx), ddy = Math.abs(1 / dy);
+  let sx, sy, sdx, sdy;
+  if (dx < 0) { sx = -1; sdx = (P.x - mx) * ddx; } else { sx = 1; sdx = (mx + 1 - P.x) * ddx; }
+  if (dy < 0) { sy = -1; sdy = (P.y - my) * ddy; } else { sy = 1; sdy = (my + 1 - P.y) * ddy; }
+  let side = 0;
+  for (let i = 0; i < 40; i++) {
+    if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; } else { sdy += ddy; my += sy; side = 1; }
+    if (solid(mx, my)) break;
+  }
+  const dist = side === 0 ? sdx - ddx : sdy - ddy;
+  return { dist, side, t: MAP[my] && MAP[my][mx] || 1 };
+}
+const WALL = { 1: [120, 120, 130], 2: [150, 50, 50], 3: [50, 80, 150] };
+
+function shoot() {
+  if (P.shotCd > 0 || P.reload > 0) return;
+  if (P.ammo <= 0) { reload(); return; }
+  P.ammo--; P.shotCd = 0.28; P.flash = 0.06;
+  // 가장 가까운, 시야 중앙에 맞는 적
+  let best = null, bd = 1e9;
+  const wallDist = cast(P.a).dist;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy);
+    let da = Math.atan2(dy, dx) - P.a;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (Math.abs(Math.sin(da)) * d < 0.35 && Math.abs(da) < 1.2 && d < wallDist + 0.3 && d < bd) { best = e; bd = d; }
+  }
+  if (best) {
+    best.hp--; best.hit = 0.15;
+    if (best.hp <= 0) { best.dead = 0.5; kills++; }
+  }
+  if (P.ammo === 0) reload();
+}
+
+function update(dt) {
+  P.a += mouseDX * 0.0025; mouseDX = 0;
+  const sp = (keys.ShiftLeft ? 4 : 2.6) * dt;
+  let mx = 0, my = 0;
+  const fx = Math.cos(P.a), fy = Math.sin(P.a);
+  if (keys.KeyW) { mx += fx; my += fy; }
+  if (keys.KeyS) { mx -= fx; my -= fy; }
+  if (keys.KeyA) { mx += fy; my -= fx; }
+  if (keys.KeyD) { mx -= fy; my += fx; }
+  if (keys.ArrowLeft) P.a -= 2.2 * dt;
+  if (keys.ArrowRight) P.a += 2.2 * dt;
+  const l = Math.hypot(mx, my);
+  if (l) {
+    mx = mx / l * sp; my = my / l * sp;
+    if (!solid(P.x + mx + Math.sign(mx) * 0.25, P.y)) P.x += mx;
+    if (!solid(P.x, P.y + my + Math.sign(my) * 0.25)) P.y += my;
+    P.bob += dt * 10;
+  }
+  P.shotCd -= dt; P.flash -= dt; P.hurt -= dt;
+  if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) P.ammo = P.mag; }
+  if (keys.Fire) shoot();
+
+  for (const e of enemies) {
+    if (e.dead) { e.dead -= dt; continue; }
+    e.hit -= dt; e.cd -= dt;
+    const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy);
+    if (d > 0.8) {
+      const vx = dx / d * e.speed * dt, vy = dy / d * e.speed * dt;
+      if (!solid(e.x + vx + Math.sign(vx) * 0.25, e.y)) e.x += vx;
+      if (!solid(e.x, e.y + vy + Math.sign(vy) * 0.25)) e.y += vy;
+    } else if (e.cd <= 0) {
+      e.cd = 0.8; P.hp -= 8 + wave; P.hurt = 0.25;
+      if (P.hp <= 0) endGame();
+    }
+  }
+  enemies = enemies.filter(e => !(e.dead && e.dead <= 0));
+  if (!enemies.length && !over) spawnWave();
+}
+
+function endGame() {
+  over = true; P.hp = 0;
+  document.exitPointerLock();
+  document.getElementById('title').textContent = '사망';
+  document.getElementById('msg').innerHTML = `웨이브 ${wave} · 처치 ${kills}<br>다시 도전하세요!`;
+  document.getElementById('goBtn').textContent = '클릭해서 다시 시작';
+}
+
+function render() {
+  // 하늘/바닥
+  let g = ctx.createLinearGradient(0, 0, 0, H / 2); g.addColorStop(0, '#12121f'); g.addColorStop(1, '#2a2a40');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H / 2);
+  g = ctx.createLinearGradient(0, H / 2, 0, H); g.addColorStop(0, '#1a1a1a'); g.addColorStop(1, '#3a342c');
+  ctx.fillStyle = g; ctx.fillRect(0, H / 2, W, H / 2);
+
+  const bob = Math.sin(P.bob) * 2;
+  for (let x = 0; x < W; x++) {
+    const ang = P.a - FOV / 2 + FOV * x / W;
+    const r = cast(ang);
+    const dist = r.dist * Math.cos(ang - P.a);
+    zbuf[x] = r.dist;
+    const h = Math.min(H * 2, H / dist);
+    const shade = Math.max(0.15, 1 - r.dist / 12) * (r.side ? 0.7 : 1);
+    const c = WALL[r.t] || WALL[1];
+    ctx.fillStyle = `rgb(${c[0] * shade | 0},${c[1] * shade | 0},${c[2] * shade | 0})`;
+    ctx.fillRect(x, (H - h) / 2 + bob, 1, h);
+  }
+
+  // 스프라이트 (먼 것부터)
+  const sorted = enemies.map(e => ({ e, d: Math.hypot(e.x - P.x, e.y - P.y) })).sort((a, b) => b.d - a.d);
+  for (const { e, d } of sorted) {
+    let da = Math.atan2(e.y - P.y, e.x - P.x) - P.a;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (Math.abs(da) > FOV) continue;
+    const sx = (0.5 + da / FOV) * W; // 근사 투영
+    const size = Math.min(H * 2, H / (d * Math.cos(da)));
+    const left = sx - size / 4, right = sx + size / 4;
+    const top = (H - size) / 2 + bob + size * 0.1;
+    const fall = e.dead ? 1 - e.dead / 0.5 : 0;
+    for (let x = Math.max(0, left | 0); x < Math.min(W, right); x++) {
+      if (zbuf[x] < d) continue;
+      const u = (x - left) / (right - left);
+      const sh = Math.max(0.25, 1 - d / 12);
+      const body = e.hit > 0 ? [255, 255, 255] : [60, 140, 60];
+      ctx.fillStyle = `rgb(${body[0] * sh | 0},${body[1] * sh | 0},${body[2] * sh | 0})`;
+      ctx.fillRect(x, top + size * 0.35 + fall * size * 0.4, 1, size * 0.55 * (1 - fall));        // 몸
+      ctx.fillStyle = `rgb(${90 * sh | 0},${180 * sh | 0},${90 * sh | 0})`;
+      if (u > 0.25 && u < 0.75) ctx.fillRect(x, top + size * 0.12 + fall * size * 0.5, 1, size * 0.25 * (1 - fall * 0.6)); // 머리
+      ctx.fillStyle = '#d00';
+      if (!e.dead && ((u > 0.33 && u < 0.43) || (u > 0.57 && u < 0.67))) ctx.fillRect(x, top + size * 0.2, 1, Math.max(1, size * 0.04)); // 눈
+    }
+  }
+
+  // 총
+  const gx = W / 2 + Math.sin(P.bob * 0.5) * 4, gy = H - 40 + Math.abs(Math.cos(P.bob * 0.5)) * 3 + (P.shotCd > 0.2 ? 6 : 0) + (P.reload > 0 ? 30 : 0);
+  ctx.fillStyle = '#222'; ctx.fillRect(gx - 8, gy, 16, 40);
+  ctx.fillStyle = '#444'; ctx.fillRect(gx - 5, gy - 14, 10, 18);
+  if (P.flash > 0) { ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(gx, gy - 18, 12, 0, 7); ctx.fill(); }
+
+  // 조준점
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(W / 2 - 1, H / 2 - 6, 2, 4); ctx.fillRect(W / 2 - 1, H / 2 + 2, 2, 4);
+  ctx.fillRect(W / 2 - 6, H / 2 - 1, 4, 2); ctx.fillRect(W / 2 + 2, H / 2 - 1, 4, 2);
+
+  // 피격
+  if (P.hurt > 0) { ctx.fillStyle = `rgba(200,0,0,${P.hurt * 1.6})`; ctx.fillRect(0, 0, W, H); }
+
+  // HUD
+  ctx.font = 'bold 14px sans-serif'; ctx.textBaseline = 'top';
+  ctx.fillStyle = '#0008'; ctx.fillRect(0, 0, W, 22);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+  ctx.fillText(`웨이브 ${wave}   처치 ${kills}   남은 적 ${enemies.filter(e => !e.dead).length}`, 8, 4);
+  ctx.textAlign = 'right';
+  ctx.fillText(P.reload > 0 ? '재장전 중...' : `탄약 ${P.ammo}/${P.mag}`, W - 8, 4);
+  ctx.fillStyle = '#400'; ctx.fillRect(8, H - 20, 100, 10);
+  ctx.fillStyle = '#e33'; ctx.fillRect(8, H - 20, Math.max(0, P.hp), 10);
+
+  // 미니맵
+  const s = 4, ox = W - MW * s - 6, oy = 28;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    ctx.fillStyle = MAP[y][x] ? '#8888' : '#0006'; ctx.fillRect(ox + x * s, oy + y * s, s, s);
+  }
+  ctx.fillStyle = '#0f0'; ctx.fillRect(ox + P.x * s - 1, oy + P.y * s - 1, 3, 3);
+  ctx.fillStyle = '#f33';
+  for (const e of enemies) if (!e.dead) ctx.fillRect(ox + e.x * s - 1, oy + e.y * s - 1, 2, 2);
+}
+
+let last = performance.now();
+function loop(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (running && !over) update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
